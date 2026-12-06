@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: radial-gradient(circle at 20% 20%, #1c2841 0%, #0b0e17 65%, #06080d 100%);
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 40px 55px;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .brand {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.65);
+  }
+  .clock-box { text-align: right; }
+  .time { font-size: 46px; font-weight: 300; letter-spacing: -1px; }
+  .date { font-size: 15px; color: rgba(255,255,255,0.6); text-transform: capitalize; }
+
+  .section-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: rgba(255,255,255,0.55);
+    margin-bottom: 16px;
+    letter-spacing: 0.5px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 20px;
+    max-height: 44vh;
+    overflow: hidden;
+  }
+  .card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top: 1px solid rgba(255, 255, 255, 0.32);
+    border-radius: 20px;
+    padding: 18px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .card.focused {
+    transform: scale(1.08);
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.75);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+  }
+  .card img {
+    width: 62px;
+    height: 62px;
+    border-radius: 14px;
+    margin-bottom: 10px;
+    object-fit: cover;
+  }
+  .card span {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 120px;
+    color: rgba(255,255,255,0.9);
+  }
+
+  .dock-wrapper {
+    display: flex;
+    justify-content: center;
+    padding-bottom: 8px;
+  }
+  .dock {
+    display: flex;
+    gap: 18px;
+    padding: 14px 26px;
+    border-radius: 28px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
+    border: 1px solid rgba(255,255,255,0.22);
+    border-top: 1.5px solid rgba(255,255,255,0.45);
+    box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+  }
+  .dock-item {
+    width: 68px;
+    height: 68px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .dock-item.focused {
+    transform: scale(1.16) translateY(-6px);
+    background: rgba(255,255,255,0.24);
+    border-color: #fff;
+    box-shadow: 0 10px 25px rgba(255,255,255,0.25);
+  }
+  .dock-item img { width: 46px; height: 46px; border-radius: 12px; }
+  .settings-icon { font-size: 28px; color: #fff; }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="brand">GLASS TV</div>
+    <div class="clock-box">
+      <div class="time" id="time">12:00</div>
+      <div class="date" id="date">Domingo</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-title">APLICACIONES</div>
+    <div class="grid" id="appGrid"></div>
+  </div>
+
+  <div class="dock-wrapper">
+    <div class="dock" id="dock"></div>
+  </div>
+
+<script>
+  let allApps = [];
+  let focusArea = 'dock'; // 'dock' o 'grid'
+  let dockIndex = 0;
+  let gridIndex = 0;
+
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('time').textContent = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('date').textContent = now.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  setInterval(updateClock, 10000);
+  updateClock();
+
+  function init() {
+    try {
+      allApps = JSON.parse(AndroidTV.getInstalledApps());
+    } catch (e) {
+      allApps = [];
+    }
+
+    const dock = document.getElementById('dock');
+    const grid = document.getElementById('appGrid');
+
+    const dockApps = allApps.slice(0, 5);
+    dockApps.forEach((app, i) => {
+      const el = document.createElement('div');
+      el.className = 'dock-item';
+      el.dataset.pkg = app.package;
+      el.innerHTML = `<img src="${app.icon}" alt="">`;
+      dock.appendChild(el);
+    });
+
+    const settingsBtn = document.createElement('div');
+    settingsBtn.className = 'dock-item';
+    settingsBtn.dataset.action = 'settings';
+    settingsBtn.innerHTML = `<span class="settings-icon">⚙</span>`;
+    dock.appendChild(settingsBtn);
+
+    allApps.forEach((app) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.pkg = app.package;
+      card.innerHTML = `<img src="${app.icon}" alt=""><span>${app.name}</span>`;
+      grid.appendChild(card);
+    });
+
+    renderFocus();
+  }
+
+  function renderFocus() {
+    document.querySelectorAll('.focused').forEach(el => el.classList.remove('focused'));
+    const dockItems = document.querySelectorAll('.dock-item');
+    const gridItems = document.querySelectorAll('.card');
+
+    if (focusArea === 'dock' && dockItems[dockIndex]) {
+      dockItems[dockIndex].classList.add('focused');
+    } else if (focusArea === 'grid' && gridItems[gridIndex]) {
+      gridItems[gridIndex].classList.add('focused');
+      gridItems[gridIndex].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const dockItems = document.querySelectorAll('.dock-item');
+    const gridItems = document.querySelectorAll('.card');
+
+    if (focusArea === 'dock') {
+      if (e.key === 'ArrowRight' && dockIndex < dockItems.length - 1) dockIndex++;
+      if (e.key === 'ArrowLeft' && dockIndex > 0) dockIndex--;
+      if (e.key === 'ArrowUp' && gridItems.length > 0) focusArea = 'grid';
+      if (e.key === 'Enter') {
+        const active = dockItems[dockIndex];
+        if (active.dataset.action === 'settings') AndroidTV.openSettings();
+        else if (active.dataset.pkg) AndroidTV.launchApp(active.dataset.pkg);
+      }
+    } else if (focusArea === 'grid') {
+      if (e.key === 'ArrowRight' && gridIndex < gridItems.length - 1) gridIndex++;
+      if (e.key === 'ArrowLeft' && gridIndex > 0) gridIndex--;
+      if (e.key === 'ArrowDown') {
+        if (gridIndex + 6 < gridItems.length) gridIndex += 6;
+        else focusArea = 'dock';
+      }
+      if (e.key === 'ArrowUp' && gridIndex >= 6) gridIndex -= 6;
+      if (e.key === 'Enter' && gridItems[gridIndex]) {
+        AndroidTV.launchApp(gridItems[gridIndex].dataset.pkg);
+      }
+    }
+    renderFocus();
+  });
+
+  window.onload = init;
+</script>
+</body>
+</html>

@@ -12,7 +12,6 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -69,9 +68,9 @@ class DynamicIslandController(private val ctx: Context) {
 
         textCol.addView(titleView)
         textCol.addView(artistView)
-        rootPill.addView(textCol, LinearLayout.LayoutParams(-2, -2).apply {
-            rightMargin = ctx.dp(8)
-        })
+        val colLp = LinearLayout.LayoutParams(-2, -2)
+        colLp.rightMargin = ctx.dp(8)
+        rootPill.addView(textCol, colLp)
 
         controlsBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -87,9 +86,15 @@ class DynamicIslandController(private val ctx: Context) {
         }
         val nextBtn = createMediaBtn("⏭") { activeController?.transportControls?.skipToNext() }
 
-        controlsBox.addView(prevBtn, LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34)).apply { rightMargin = ctx.dp(6) })
-        controlsBox.addView(playPauseBtn, LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34)).apply { rightMargin = ctx.dp(6) })
-        controlsBox.addView(nextBtn, LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34)))
+        val b1 = LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34))
+        b1.rightMargin = ctx.dp(6)
+        val b2 = LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34))
+        b2.rightMargin = ctx.dp(6)
+        val b3 = LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34))
+
+        controlsBox.addView(prevBtn, b1)
+        controlsBox.addView(playPauseBtn, b2)
+        controlsBox.addView(nextBtn, b3)
         rootPill.addView(controlsBox)
     }
 

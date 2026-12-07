@@ -5,7 +5,10 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
-    background: radial-gradient(circle at 20% 20%, #1c2841 0%, #0b0e17 65%, #06080d 100%);
+    background: 
+      linear-gradient(180deg, rgba(18, 24, 48, 0.30) 0%, rgba(10, 14, 26, 0.22) 55%, rgba(8, 11, 20, 0.88) 100%),
+      url('bg.jpg') center/cover no-repeat,
+      linear-gradient(180deg, #3b4d7a 0%, #8c7a9b 40%, #2a2d43 70%, #0d101b 100%);
     color: #fff;
     font-family: system-ui, -apple-system, sans-serif;
     height: 100vh;
@@ -13,171 +16,314 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 40px 55px;
+    padding: 34px 48px 26px 48px;
   }
-  .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .brand {
-    font-size: 20px;
-    font-weight: 500;
-    letter-spacing: 1px;
-    color: rgba(255,255,255,0.65);
-  }
-  .clock-box { text-align: right; }
-  .time { font-size: 46px; font-weight: 300; letter-spacing: -1px; }
-  .date { font-size: 15px; color: rgba(255,255,255,0.6); text-transform: capitalize; }
 
-  .section-title {
-    font-size: 16px;
-    font-weight: 500;
-    color: rgba(255,255,255,0.55);
-    margin-bottom: 16px;
-    letter-spacing: 0.5px;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 20px;
-    max-height: 44vh;
-    overflow: hidden;
-  }
-  .card {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-top: 1px solid rgba(255, 255, 255, 0.32);
-    border-radius: 20px;
-    padding: 18px 10px;
+  .hero-clock {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    margin-top: 8px;
+    text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
   }
-  .card.focused {
-    transform: scale(1.08);
-    background: rgba(255, 255, 255, 0.18);
-    border-color: rgba(255, 255, 255, 0.75);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.6);
+  .weather {
+    font-size: 16px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.92);
+    margin-bottom: 4px;
   }
-  .card img {
-    width: 62px;
-    height: 62px;
-    border-radius: 14px;
-    margin-bottom: 10px;
-    object-fit: cover;
+  .date {
+    font-size: 18px;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.94);
+    text-transform: capitalize;
+    margin-bottom: -12px;
   }
-  .card span {
+  .big-time {
+    font-size: 118px;
+    font-weight: 700;
+    letter-spacing: -3px;
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.56);
+  }
+
+  .bottom-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .row-title {
     font-size: 14px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.65);
+    padding-left: 6px;
+  }
+
+  .cards-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .banner-card {
+    height: 82px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-top: 1.5px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+  }
+  .banner-card.focused {
+    transform: scale(1.05);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.16) 100%);
+    border-color: #fff;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+  }
+  .banner-card img {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    object-fit: cover;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  }
+  .banner-info { display: flex; flex-direction: column; overflow: hidden; }
+  .banner-sub {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: rgba(255, 255, 255, 0.72);
+  }
+  .banner-name {
+    font-size: 15px;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 120px;
-    color: rgba(255,255,255,0.9);
+    color: #fff;
   }
 
-  .dock-wrapper {
+  .dock-container {
     display: flex;
-    justify-content: center;
-    padding-bottom: 8px;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 2px;
+  }
+  .dock-active-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+    height: 18px;
+    margin-bottom: 6px;
   }
   .dock {
     display: flex;
-    gap: 18px;
-    padding: 14px 26px;
-    border-radius: 28px;
-    background: linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
-    border: 1px solid rgba(255,255,255,0.22);
-    border-top: 1.5px solid rgba(255,255,255,0.45);
-    box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+    align-items: center;
+    gap: 12px;
+    padding: 10px 18px;
+    border-radius: 26px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-top: 1.5px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
   }
   .dock-item {
-    width: 68px;
-    height: 68px;
-    border-radius: 18px;
-    background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.18);
+    width: 56px;
+    height: 56px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.15s ease, border-color 0.15s ease;
+    transition: transform 0.15s ease, background 0.15s ease;
   }
   .dock-item.focused {
-    transform: scale(1.16) translateY(-6px);
+    transform: scale(1.16) translateY(-5px);
+    background: rgba(255, 255, 255, 0.35);
+    border-color: #fff;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+  }
+  .dock-item img {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    object-fit: cover;
+  }
+  .dock-divider {
+    width: 1px;
+    height: 34px;
+    background: rgba(255, 255, 255, 0.28);
+    margin: 0 2px;
+  }
+  .dock-sys-icon { font-size: 20px; color: rgba(255, 255, 255, 0.92); }
+
+  .drawer {
+    position: fixed;
+    inset: 30px 48px;
+    border-radius: 28px;
+    background: rgba(14, 18, 30, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 28px 36px;
+    display: none;
+    flex-direction: column;
+    z-index: 50;
+  }
+  .drawer.open { display: flex; }
+  .drawer-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .drawer-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 16px;
+    overflow-y: auto;
+    padding: 6px;
+  }
+  .drawer-card {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 18px;
+    padding: 14px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .drawer-card.focused {
+    transform: scale(1.06);
     background: rgba(255,255,255,0.24);
     border-color: #fff;
-    box-shadow: 0 10px 25px rgba(255,255,255,0.25);
   }
-  .dock-item img { width: 46px; height: 46px; border-radius: 12px; }
-  .settings-icon { font-size: 28px; color: #fff; }
+  .drawer-card img { width: 50px; height: 50px; border-radius: 12px; }
+  .drawer-card span { font-size: 12px; text-align: center; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
 
-  <div class="header">
-    <div class="brand">GLASS TV</div>
-    <div class="clock-box">
-      <div class="time" id="time">12:00</div>
-      <div class="date" id="date">Domingo</div>
+  <div class="hero-clock">
+    <div class="weather" id="weather">☁ 18°</div>
+    <div class="date" id="date">Domingo</div>
+    <div class="big-time" id="time">23:13</div>
+  </div>
+
+  <div class="bottom-zone">
+    <div class="row-title">Accesos rápidos</div>
+    <div class="cards-row" id="bannerRow"></div>
+
+    <div class="dock-container">
+      <div class="dock-active-name" id="dockLabel"></div>
+      <div class="dock" id="dock"></div>
     </div>
   </div>
 
-  <div>
-    <div class="section-title">APLICACIONES</div>
-    <div class="grid" id="appGrid"></div>
-  </div>
-
-  <div class="dock-wrapper">
-    <div class="dock" id="dock"></div>
+  <div class="drawer" id="drawer">
+    <div class="drawer-header">
+      <span>Todas las aplicaciones</span>
+      <span style="font-size:13px; color:rgba(255,255,255,0.6)">Presiona ARRIBA en la primera fila para cerrar</span>
+    </div>
+    <div class="drawer-grid" id="drawerGrid"></div>
   </div>
 
 <script>
-  let allApps = [];
-  let focusArea = 'dock'; // 'dock' o 'grid'
+  let allCleanApps = [];
+  let focusArea = 'dock';
+  let rowIndex = 0;
   let dockIndex = 0;
-  let gridIndex = 0;
+  let drawerIndex = 0;
+
+  const priorityKeywords = ['disney', 'youtube', 'max', 'hbo', 'prime', 'netflix', 'spotify', 'magis', 'stremio', 'plex', 'crunchyroll', 'pluto', 'vix', 'kodi'];
+  const hiddenKeywords = ['settings', 'ajustes', 'configuración', 'consola', 'shell', 'glass tv'];
 
   function updateClock() {
     const now = new Date();
-    document.getElementById('time').textContent = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    const h = String(now.getHours()).padStart(2, '0');
+    const m = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('time').textContent = `${h}:${m}`;
     document.getElementById('date').textContent = now.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
   }
   setInterval(updateClock, 10000);
   updateClock();
 
   function init() {
-    try {
-      allApps = JSON.parse(AndroidTV.getInstalledApps());
-    } catch (e) {
-      allApps = [];
-    }
+    let rawApps = [];
+    try { rawApps = JSON.parse(AndroidTV.getInstalledApps()); } catch (e) {}
 
+    allCleanApps = rawApps.filter(app => {
+      const lower = (app.name + ' ' + app.package).toLowerCase();
+      return !hiddenKeywords.some(k => lower.includes(k));
+    });
+
+    allCleanApps.sort((a, b) => {
+      const aScore = priorityKeywords.findIndex(k => (a.name + a.package).toLowerCase().includes(k));
+      const bScore = priorityKeywords.findIndex(k => (b.name + b.package).toLowerCase().includes(k));
+      return (aScore === -1 ? 999 : aScore) - (bScore === -1 ? 999 : bScore);
+    });
+
+    const dockApps = allCleanApps.slice(0, 6);
     const dock = document.getElementById('dock');
-    const grid = document.getElementById('appGrid');
 
-    const dockApps = allApps.slice(0, 5);
-    dockApps.forEach((app, i) => {
+    dockApps.forEach(app => {
       const el = document.createElement('div');
       el.className = 'dock-item';
       el.dataset.pkg = app.package;
+      el.dataset.name = app.name;
       el.innerHTML = `<img src="${app.icon}" alt="">`;
       dock.appendChild(el);
     });
 
-    const settingsBtn = document.createElement('div');
-    settingsBtn.className = 'dock-item';
-    settingsBtn.dataset.action = 'settings';
-    settingsBtn.innerHTML = `<span class="settings-icon">⚙</span>`;
-    dock.appendChild(settingsBtn);
+    const div = document.createElement('div');
+    div.className = 'dock-divider';
+    dock.appendChild(div);
 
-    allApps.forEach((app) => {
+    const allBtn = document.createElement('div');
+    allBtn.className = 'dock-item';
+    allBtn.dataset.action = 'drawer';
+    allBtn.dataset.name = 'Todas las aplicaciones';
+    allBtn.innerHTML = `<span class="dock-sys-icon">⊞</span>`;
+    dock.appendChild(allBtn);
+
+    const setBtn = document.createElement('div');
+    setBtn.className = 'dock-item';
+    setBtn.dataset.action = 'settings';
+    setBtn.dataset.name = 'Ajustes del TV';
+    setBtn.innerHTML = `<span class="dock-sys-icon">•••</span>`;
+    dock.appendChild(setBtn);
+
+    const rowApps = allCleanApps.length > 6 ? allCleanApps.slice(6, 10) : allCleanApps.slice(0, 4);
+    const bannerRow = document.getElementById('bannerRow');
+
+    rowApps.forEach(app => {
       const card = document.createElement('div');
-      card.className = 'card';
+      card.className = 'banner-card';
       card.dataset.pkg = app.package;
-      card.innerHTML = `<img src="${app.icon}" alt=""><span>${app.name}</span>`;
-      grid.appendChild(card);
+      card.innerHTML = `
+        <img src="${app.icon}" alt="">
+        <div class="banner-info">
+          <span class="banner-sub">Aplicación</span>
+          <span class="banner-name">${app.name}</span>
+        </div>`;
+      bannerRow.appendChild(card);
+    });
+
+    const drawerGrid = document.getElementById('drawerGrid');
+    allCleanApps.forEach(app => {
+      const dc = document.createElement('div');
+      dc.className = 'drawer-card';
+      dc.dataset.pkg = app.package;
+      dc.innerHTML = `<img src="${app.icon}" alt=""><span>${app.name}</span>`;
+      drawerGrid.appendChild(dc);
     });
 
     renderFocus();
@@ -185,46 +331,64 @@
 
   function renderFocus() {
     document.querySelectorAll('.focused').forEach(el => el.classList.remove('focused'));
+    const rowItems = document.querySelectorAll('.banner-card');
     const dockItems = document.querySelectorAll('.dock-item');
-    const gridItems = document.querySelectorAll('.card');
+Usa el código con precaución.
+const drawerItems = document.querySelectorAll('.drawer-card');
+const dockLabel = document.getElementById('dockLabel');
+dockLabel.textContent = '';
+if (focusArea === 'dock' && dockItems[dockIndex]) {
+dockItems[dockIndex].classList.add('focused');
+dockLabel.textContent = dockItems[dockIndex].dataset.name || '';
+} else if (focusArea === 'row' && rowItems[rowIndex]) {
+rowItems[rowIndex].classList.add('focused');
+} else if (focusArea === 'drawer' && drawerItems[drawerIndex]) {
+drawerItems[drawerIndex].classList.add('focused');
+drawerItems[drawerIndex].scrollIntoView({ block: 'nearest' });
+}
+}
+document.addEventListener('keydown', (e) => {
+const rowItems = document.querySelectorAll('.banner-card');
+const dockItems = document.querySelectorAll('.dock-item');
+const drawerItems = document.querySelectorAll('.drawer-card');
+if (focusArea === 'dock') {
+if (e.key === 'ArrowRight' && dockIndex < dockItems.length - 1) dockIndex++;
+if (e.key === 'ArrowLeft' && dockIndex > 0) dockIndex--;
+if (e.key === 'ArrowUp' && rowItems.length > 0) focusArea = 'row';
+if (e.key === 'Enter' && dockItems[dockIndex]) {
+const act = dockItems[dockIndex].dataset.action;
+if (act === 'settings') AndroidTV.openSettings();
+else if (act === 'drawer') {
+document.getElementById('drawer').classList.add('open');
+focusArea = 'drawer';
+drawerIndex = 0;
+} else if (dockItems[dockIndex].dataset.pkg) {
+AndroidTV.launchApp(dockItems[dockIndex].dataset.pkg);
+}
+}
+} else if (focusArea === 'row') {
+if (e.key === 'ArrowRight' && rowIndex < rowItems.length - 1) rowIndex++;
+if (e.key === 'ArrowLeft' && rowIndex > 0) rowIndex--;
+if (e.key === 'ArrowDown') focusArea = 'dock';
+if (e.key === 'Enter' && rowItems[rowIndex]) {
+AndroidTV.launchApp(rowItems[rowIndex].dataset.pkg);
+}
+} else if (focusArea === 'drawer') {
+if (e.key === 'ArrowRight' && drawerIndex < drawerItems.length - 1) drawerIndex++;
+if (e.key === 'ArrowLeft' && drawerIndex > 0) drawerIndex--;
+if (e.key === 'ArrowDown' && drawerIndex + 6 < drawerItems.length) drawerIndex += 6;
+if (e.key === 'ArrowUp') {
+if (drawerIndex >= 6) drawerIndex -= 6;
+else {
+document.getElementById('drawer').classList.remove('open');
+focusArea = 'dock';
+}
+}
+if (e.key === 'Enter' && drawerItems[drawerIndex]) {
+AndroidTV.launchApp(drawerItems[drawerIndex].dataset.pkg);
+}
+}
+renderFocus();
+});
+window.onload = init;
 
-    if (focusArea === 'dock' && dockItems[dockIndex]) {
-      dockItems[dockIndex].classList.add('focused');
-    } else if (focusArea === 'grid' && gridItems[gridIndex]) {
-      gridItems[gridIndex].classList.add('focused');
-      gridItems[gridIndex].scrollIntoView({ block: 'nearest' });
-    }
-  }
-
-  document.addEventListener('keydown', (e) => {
-    const dockItems = document.querySelectorAll('.dock-item');
-    const gridItems = document.querySelectorAll('.card');
-
-    if (focusArea === 'dock') {
-      if (e.key === 'ArrowRight' && dockIndex < dockItems.length - 1) dockIndex++;
-      if (e.key === 'ArrowLeft' && dockIndex > 0) dockIndex--;
-      if (e.key === 'ArrowUp' && gridItems.length > 0) focusArea = 'grid';
-      if (e.key === 'Enter') {
-        const active = dockItems[dockIndex];
-        if (active.dataset.action === 'settings') AndroidTV.openSettings();
-        else if (active.dataset.pkg) AndroidTV.launchApp(active.dataset.pkg);
-      }
-    } else if (focusArea === 'grid') {
-      if (e.key === 'ArrowRight' && gridIndex < gridItems.length - 1) gridIndex++;
-      if (e.key === 'ArrowLeft' && gridIndex > 0) gridIndex--;
-      if (e.key === 'ArrowDown') {
-        if (gridIndex + 6 < gridItems.length) gridIndex += 6;
-        else focusArea = 'dock';
-      }
-      if (e.key === 'ArrowUp' && gridIndex >= 6) gridIndex -= 6;
-      if (e.key === 'Enter' && gridItems[gridIndex]) {
-        AndroidTV.launchApp(gridItems[gridIndex].dataset.pkg);
-      }
-    }
-    renderFocus();
-  });
-
-  window.onload = init;
-</script>
-</body>
-</html>

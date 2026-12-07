@@ -8,7 +8,7 @@
     background: 
       linear-gradient(180deg, rgba(18, 24, 48, 0.30) 0%, rgba(10, 14, 26, 0.22) 55%, rgba(8, 11, 20, 0.88) 100%),
       url('bg.jpg') center/cover no-repeat,
-      linear-gradient(180deg, #3b4d7a 0%, #8c7a9b 40%, #2a2d43 70%, #0d101b 100%);
+      #0d101b;
     color: #fff;
     font-family: system-ui, -apple-system, sans-serif;
     height: 100vh;
@@ -18,7 +18,6 @@
     justify-content: space-between;
     padding: 34px 48px 26px 48px;
   }
-
   .hero-clock {
     display: flex;
     flex-direction: column;
@@ -27,45 +26,12 @@
     margin-top: 8px;
     text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
   }
-  .weather {
-    font-size: 16px;
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.92);
-    margin-bottom: 4px;
-  }
-  .date {
-    font-size: 18px;
-    font-weight: 500;
-    color: rgba(255, 255, 255, 0.94);
-    text-transform: capitalize;
-    margin-bottom: -12px;
-  }
-  .big-time {
-    font-size: 118px;
-    font-weight: 700;
-    letter-spacing: -3px;
-    line-height: 1;
-    color: rgba(255, 255, 255, 0.56);
-  }
-
-  .bottom-zone {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .row-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.92);
-    text-shadow: 0 2px 8px rgba(0,0,0,0.65);
-    padding-left: 6px;
-  }
-
-  .cards-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-  }
+  .weather { font-size: 16px; font-weight: 500; color: rgba(255, 255, 255, 0.92); margin-bottom: 4px; }
+  .date { font-size: 18px; font-weight: 500; color: rgba(255, 255, 255, 0.94); text-transform: capitalize; margin-bottom: -12px; }
+  .big-time { font-size: 118px; font-weight: 700; letter-spacing: -3px; line-height: 1; color: rgba(255, 255, 255, 0.56); }
+  .bottom-zone { display: flex; flex-direction: column; gap: 14px; }
+  .row-title { font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.92); text-shadow: 0 2px 8px rgba(0,0,0,0.65); padding-left: 6px; }
+  .cards-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; min-height: 82px; }
   .banner-card {
     height: 82px;
     border-radius: 18px;
@@ -77,52 +43,19 @@
     align-items: center;
     gap: 14px;
     padding: 0 16px;
-    transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    transition: transform 0.16s ease, background 0.16s ease;
   }
   .banner-card.focused {
     transform: scale(1.05);
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.16) 100%);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.18) 100%);
     border-color: #fff;
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.8);
   }
-  .banner-card img {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    object-fit: cover;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
-  }
+  .banner-card img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; }
   .banner-info { display: flex; flex-direction: column; overflow: hidden; }
-  .banner-sub {
-    font-size: 10px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: rgba(255, 255, 255, 0.72);
-  }
-  .banner-name {
-    font-size: 15px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: #fff;
-  }
-
-  .dock-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-top: 2px;
-  }
-  .dock-active-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: #fff;
-    text-shadow: 0 2px 8px rgba(0,0,0,0.85);
-    height: 18px;
-    margin-bottom: 6px;
-  }
+  .banner-sub { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: rgba(255, 255, 255, 0.72); }
+  .banner-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+  .dock-container { display: flex; flex-direction: column; align-items: center; margin-top: 2px; }
+  .dock-active-name { font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.85); height: 18px; margin-bottom: 6px; }
   .dock {
     display: flex;
     align-items: center;
@@ -138,8 +71,8 @@
     width: 56px;
     height: 56px;
     border-radius: 15px;
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -147,29 +80,17 @@
   }
   .dock-item.focused {
     transform: scale(1.16) translateY(-5px);
-    background: rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.36);
     border-color: #fff;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
   }
-  .dock-item img {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    object-fit: cover;
-  }
-  .dock-divider {
-    width: 1px;
-    height: 34px;
-    background: rgba(255, 255, 255, 0.28);
-    margin: 0 2px;
-  }
-  .dock-sys-icon { font-size: 20px; color: rgba(255, 255, 255, 0.92); }
-
+  .dock-item img { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; }
+  .dock-divider { width: 1px; height: 34px; background: rgba(255, 255, 255, 0.28); margin: 0 2px; }
+  .dock-sys-icon { font-size: 18px; font-weight: bold; color: #fff; }
   .drawer {
     position: fixed;
     inset: 30px 48px;
     border-radius: 28px;
-    background: rgba(14, 18, 30, 0.94);
+    background: rgba(14, 18, 30, 0.95);
     border: 1px solid rgba(255, 255, 255, 0.25);
     padding: 28px 36px;
     display: none;
@@ -177,23 +98,11 @@
     z-index: 50;
   }
   .drawer.open { display: flex; }
-  .drawer-header {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    font-size: 18px;
-    font-weight: 600;
-  }
-  .drawer-grid {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 16px;
-    overflow-y: auto;
-    padding: 6px;
-  }
+  .drawer-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 18px; font-weight: 600; }
+  .drawer-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; overflow-y: auto; padding: 6px; }
   .drawer-card {
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
     border-radius: 18px;
     padding: 14px 8px;
     display: flex;
@@ -201,11 +110,7 @@
     align-items: center;
     gap: 8px;
   }
-  .drawer-card.focused {
-    transform: scale(1.06);
-    background: rgba(255,255,255,0.24);
-    border-color: #fff;
-  }
+  .drawer-card.focused { transform: scale(1.06); background: rgba(255,255,255,0.26); border-color: #fff; }
   .drawer-card img { width: 50px; height: 50px; border-radius: 12px; }
   .drawer-card span { font-size: 12px; text-align: center; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
@@ -213,9 +118,9 @@
 <body>
 
   <div class="hero-clock">
-    <div class="weather" id="weather">☁ 18°</div>
+    <div class="weather">18°C</div>
     <div class="date" id="date">Domingo</div>
-    <div class="big-time" id="time">23:13</div>
+    <div class="big-time" id="time">00:00</div>
   </div>
 
   <div class="bottom-zone">
@@ -237,109 +142,125 @@
   </div>
 
 <script>
-  let allCleanApps = [];
-  let focusArea = 'dock';
-  let rowIndex = 0;
-  let dockIndex = 0;
-  let drawerIndex = 0;
+  var allCleanApps = [];
+  var focusArea = 'dock';
+  var rowIndex = 0;
+  var dockIndex = 0;
+  var drawerIndex = 0;
 
-  const priorityKeywords = ['disney', 'youtube', 'max', 'hbo', 'prime', 'netflix', 'spotify', 'magis', 'stremio', 'plex', 'crunchyroll', 'pluto', 'vix', 'kodi'];
-  const hiddenKeywords = ['settings', 'ajustes', 'configuración', 'consola', 'shell', 'glass tv'];
+  var priorityKeywords = ['disney', 'youtube', 'max', 'hbo', 'prime', 'netflix', 'spotify', 'magis', 'stremio', 'plex', 'crunchyroll', 'pluto', 'vix', 'kodi'];
+  var hiddenKeywords = ['settings', 'ajustes', 'configuracion', 'consola', 'shell', 'glass tv'];
 
   function updateClock() {
-    const now = new Date();
-    const h = String(now.getHours()).padStart(2, '0');
-    const m = String(now.getMinutes()).padStart(2, '0');
-    document.getElementById('time').textContent = `${h}:${m}`;
-    document.getElementById('date').textContent = now.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+    var now = new Date();
+    var h = String(now.getHours()).padStart(2, '0');
+    var m = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('time').textContent = h + ':' + m;
+    var dias = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
+    var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    document.getElementById('date').textContent = dias[now.getDay()] + ' ' + now.getDate() + ' de ' + meses[now.getMonth()];
   }
-  setInterval(updateClock, 10000);
+  setInterval(updateClock, 5000);
   updateClock();
 
   function init() {
-    let rawApps = [];
-    try { rawApps = JSON.parse(AndroidTV.getInstalledApps()); } catch (e) {}
+    var rawApps = [];
+    try {
+      if (typeof AndroidTV !== 'undefined') {
+        rawApps = JSON.parse(AndroidTV.getInstalledApps());
+      }
+    } catch (e) {}
 
-    allCleanApps = rawApps.filter(app => {
-      const lower = (app.name + ' ' + app.package).toLowerCase();
-      return !hiddenKeywords.some(k => lower.includes(k));
+    allCleanApps = rawApps.filter(function(app) {
+      var lower = (app.name + ' ' + app.package).toLowerCase();
+      for (var i = 0; i < hiddenKeywords.length; i++) {
+        if (lower.indexOf(hiddenKeywords[i]) !== -1) return false;
+      }
+      return true;
     });
 
-    allCleanApps.sort((a, b) => {
-      const aScore = priorityKeywords.findIndex(k => (a.name + a.package).toLowerCase().includes(k));
-      const bScore = priorityKeywords.findIndex(k => (b.name + b.package).toLowerCase().includes(k));
-      return (aScore === -1 ? 999 : aScore) - (bScore === -1 ? 999 : bScore);
+    allCleanApps.sort(function(a, b) {
+      var aLower = (a.name + a.package).toLowerCase();
+      var bLower = (b.name + b.package).toLowerCase();
+      var aScore = 999;
+      var bScore = 999;
+      for (var i = 0; i < priorityKeywords.length; i++) {
+        if (aScore === 999 && aLower.indexOf(priorityKeywords[i]) !== -1) aScore = i;
+        if (bScore === 999 && bLower.indexOf(priorityKeywords[i]) !== -1) bScore = i;
+      }
+      return aScore - bScore;
     });
 
-    const dockApps = allCleanApps.slice(0, 6);
-    const dock = document.getElementById('dock');
+    var dockApps = allCleanApps.slice(0, 6);
+    var dock = document.getElementById('dock');
 
-    dockApps.forEach(app => {
-      const el = document.createElement('div');
+    for (var i = 0; i < dockApps.length; i++) {
+      var app = dockApps[i];
+      var el = document.createElement('div');
       el.className = 'dock-item';
-      el.dataset.pkg = app.package;
-      el.dataset.name = app.name;
-      el.innerHTML = `<img src="${app.icon}" alt="">`;
+      el.setAttribute('data-pkg', app.package);
+      el.setAttribute('data-name', app.name);
+      var img = document.createElement('img');
+      img.src = app.icon;
+      el.appendChild(img);
       dock.appendChild(el);
-    });
+    }
 
-    const div = document.createElement('div');
+    var div = document.createElement('div');
     div.className = 'dock-divider';
     dock.appendChild(div);
 
-    const allBtn = document.createElement('div');
+    var allBtn = document.createElement('div');
     allBtn.className = 'dock-item';
-    allBtn.dataset.action = 'drawer';
-    allBtn.dataset.name = 'Todas las aplicaciones';
-    allBtn.innerHTML = `<span class="dock-sys-icon">⊞</span>`;
+    allBtn.setAttribute('data-action', 'drawer');
+    allBtn.setAttribute('data-name', 'Todas las aplicaciones');
+    allBtn.innerHTML = '<span class="dock-sys-icon">APPS</span>';
     dock.appendChild(allBtn);
 
-    const setBtn = document.createElement('div');
+    var setBtn = document.createElement('div');
     setBtn.className = 'dock-item';
-    setBtn.dataset.action = 'settings';
-    setBtn.dataset.name = 'Ajustes del TV';
-    setBtn.innerHTML = `<span class="dock-sys-icon">•••</span>`;
+    setBtn.setAttribute('data-action', 'settings');
+    setBtn.setAttribute('data-name', 'Ajustes del TV');
+    setBtn.innerHTML = '<span class="dock-sys-icon">...</span>';
     dock.appendChild(setBtn);
 
-    const rowApps = allCleanApps.length > 6 ? allCleanApps.slice(6, 10) : allCleanApps.slice(0, 4);
-    const bannerRow = document.getElementById('bannerRow');
+    var rowApps = allCleanApps.length > 6 ? allCleanApps.slice(6, 10) : allCleanApps.slice(0, 4);
+    var bannerRow = document.getElementById('bannerRow');
 
-    rowApps.forEach(app => {
-      const card = document.createElement('div');
+    for (var j = 0; j < rowApps.length; j++) {
+      var rApp = rowApps[j];
+      var card = document.createElement('div');
       card.className = 'banner-card';
-      card.dataset.pkg = app.package;
-      card.innerHTML = `
-        <img src="${app.icon}" alt="">
-        <div class="banner-info">
-          <span class="banner-sub">Aplicación</span>
-          <span class="banner-name">${app.name}</span>
-        </div>`;
+      card.setAttribute('data-pkg', rApp.package);
+      card.innerHTML = '<img src="' + rApp.icon + '"><div class="banner-info"><span class="banner-sub">Aplicacion</span><span class="banner-name">' + rApp.name + '</span></div>';
       bannerRow.appendChild(card);
-    });
+    }
 
-    const drawerGrid = document.getElementById('drawerGrid');
-    allCleanApps.forEach(app => {
-      const dc = document.createElement('div');
+    var drawerGrid = document.getElementById('drawerGrid');
+    for (var k = 0; k < allCleanApps.length; k++) {
+      var dApp = allCleanApps[k];
+      var dc = document.createElement('div');
       dc.className = 'drawer-card';
-      dc.dataset.pkg = app.package;
-      dc.innerHTML = `<img src="${app.icon}" alt=""><span>${app.name}</span>`;
+      dc.setAttribute('data-pkg', dApp.package);
+      dc.innerHTML = '<img src="' + dApp.icon + '"><span>' + dApp.name + '</span>';
       drawerGrid.appendChild(dc);
-    });
+    }
 
     renderFocus();
   }
 
   function renderFocus() {
-    document.querySelectorAll('.focused').forEach(el => el.classList.remove('focused'));
-    const rowItems = document.querySelectorAll('.banner-card');
-    const dockItems = document.querySelectorAll('.dock-item');
+    var prev = document.querySelectorAll('.focused');
 Usa el código con precaución.
-const drawerItems = document.querySelectorAll('.drawer-card');
-const dockLabel = document.getElementById('dockLabel');
+for (var i = 0; i < prev.length; i++) prev[i].classList.remove('focused');
+var rowItems = document.querySelectorAll('.banner-card');
+var dockItems = document.querySelectorAll('.dock-item');
+var drawerItems = document.querySelectorAll('.drawer-card');
+var dockLabel = document.getElementById('dockLabel');
 dockLabel.textContent = '';
 if (focusArea === 'dock' && dockItems[dockIndex]) {
 dockItems[dockIndex].classList.add('focused');
-dockLabel.textContent = dockItems[dockIndex].dataset.name || '';
+dockLabel.textContent = dockItems[dockIndex].getAttribute('data-name') || '';
 } else if (focusArea === 'row' && rowItems[rowIndex]) {
 rowItems[rowIndex].classList.add('focused');
 } else if (focusArea === 'drawer' && drawerItems[drawerIndex]) {
@@ -347,23 +268,24 @@ drawerItems[drawerIndex].classList.add('focused');
 drawerItems[drawerIndex].scrollIntoView({ block: 'nearest' });
 }
 }
-document.addEventListener('keydown', (e) => {
-const rowItems = document.querySelectorAll('.banner-card');
-const dockItems = document.querySelectorAll('.dock-item');
-const drawerItems = document.querySelectorAll('.drawer-card');
+document.addEventListener('keydown', function(e) {
+var rowItems = document.querySelectorAll('.banner-card');
+var dockItems = document.querySelectorAll('.dock-item');
+var drawerItems = document.querySelectorAll('.drawer-card');
 if (focusArea === 'dock') {
 if (e.key === 'ArrowRight' && dockIndex < dockItems.length - 1) dockIndex++;
 if (e.key === 'ArrowLeft' && dockIndex > 0) dockIndex--;
 if (e.key === 'ArrowUp' && rowItems.length > 0) focusArea = 'row';
 if (e.key === 'Enter' && dockItems[dockIndex]) {
-const act = dockItems[dockIndex].dataset.action;
+var act = dockItems[dockIndex].getAttribute('data-action');
 if (act === 'settings') AndroidTV.openSettings();
 else if (act === 'drawer') {
 document.getElementById('drawer').classList.add('open');
 focusArea = 'drawer';
 drawerIndex = 0;
-} else if (dockItems[dockIndex].dataset.pkg) {
-AndroidTV.launchApp(dockItems[dockIndex].dataset.pkg);
+} else {
+var pkg = dockItems[dockIndex].getAttribute('data-pkg');
+if (pkg) AndroidTV.launchApp(pkg);
 }
 }
 } else if (focusArea === 'row') {
@@ -371,7 +293,7 @@ if (e.key === 'ArrowRight' && rowIndex < rowItems.length - 1) rowIndex++;
 if (e.key === 'ArrowLeft' && rowIndex > 0) rowIndex--;
 if (e.key === 'ArrowDown') focusArea = 'dock';
 if (e.key === 'Enter' && rowItems[rowIndex]) {
-AndroidTV.launchApp(rowItems[rowIndex].dataset.pkg);
+AndroidTV.launchApp(rowItems[rowIndex].getAttribute('data-pkg'));
 }
 } else if (focusArea === 'drawer') {
 if (e.key === 'ArrowRight' && drawerIndex < drawerItems.length - 1) drawerIndex++;
@@ -385,10 +307,9 @@ focusArea = 'dock';
 }
 }
 if (e.key === 'Enter' && drawerItems[drawerIndex]) {
-AndroidTV.launchApp(drawerItems[drawerIndex].dataset.pkg);
+AndroidTV.launchApp(drawerItems[drawerIndex].getAttribute('data-pkg'));
 }
 }
 renderFocus();
 });
 window.onload = init;
-

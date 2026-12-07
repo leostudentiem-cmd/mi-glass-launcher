@@ -35,7 +35,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawerOverlay: LinearLayout
     private lateinit var timeText: TextView
     private lateinit var dateText: TextView
-
+    private lateinit var islandPill: LinearLayout
+    private lateinit var islandTitle: TextView
+    private lateinit var islandSubtitle: TextView
+    private lateinit var islandControls: LinearLayout
+    private var islandExpanded = false
     private var currentBgIndex = 0
     private val totalBgs = 4
     private val handler = Handler(Looper.getMainLooper())
@@ -45,10 +49,10 @@ class MainActivity : AppCompatActivity() {
     private val clockRunnable = object : Runnable {
         override fun run() {
             updateClock()
-            handler.postDelayed(this, 10000)
+            renderIsland()
+            handler.postDelayed(this, 2000)
         }
     }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -81,7 +85,15 @@ class MainActivity : AppCompatActivity() {
             clipToPadding = false
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
-
+ val islandWrapper = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(6))
+            clipChildren = false
+            clipToPadding = false
+        }
+        islandPill = buildDynamicIsland()
+        islandWrapper.addView(islandPill)
+        mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -189,6 +201,7 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(rootFrame)
         updateClock()
+        renderIsland()
         handler.post(clockRunnable)
         resetIdleTimer()
         firstDockView?.requestFocus()
@@ -277,7 +290,7 @@ setBackgroundColor(Color.parseColor("#F00E121E"))
 setPadding(dp(48), dp(30), dp(48), dp(30))
 }
 val header = TextView(this).apply {
-text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
+text = "Todas las aplicaciones"
 setTextColor(Color.WHITE)
 setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
 typeface = Typeface.DEFAULT_BOLD
@@ -364,4 +377,105 @@ return true
 }
 return super.dispatchKeyEvent(event)
 }
+ private fun buildDynamicIsland(): LinearLayout {
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+            background = createGlassBg(dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
+        }
+        val dot = TextView(this).apply {
+            text = "♫"
+            setTextColor(Color.parseColor("#30D158"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, dp(10), 0)
+        }
+        pill.addView(dot)
+
+        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        islandTitle = TextView(this).apply {
+            text = "Glass TV"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        islandSubtitle = TextView(this).apply {
+            text = "En reproducción"
+            setTextColor(Color.parseColor("#99FFFFFF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            visibility = View.GONE
+        }
+        textCol.addView(islandTitle)
+        textCol.addView(islandSubtitle)
+        pill.addView(textCol, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(10) })
+
+        islandControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        val prevBtn = createIslandBtn("⏮") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+        val playBtn = createIslandBtn("⏯") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+        val nextBtn = createIslandBtn("⏭") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
+
+        islandControls.addView(prevBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) })
+        islandControls.addView(playBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) })
+        islandControls.addView(nextBtn, LinearLayout.LayoutParams(dp(34), dp(34)))
+        pill.addView(islandControls)
+        return pill
+    }
+
+    private fun createIslandBtn(symbol: String, action: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = symbol
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
+            setOnFocusChangeListener { v, hasFocus ->
+                resetIdleTimer()
+                if (hasFocus) {
+                    v.scaleX = 1.15f
+                    v.scaleY = 1.15f
+                    v.background = createGlassBg(dp(17).toFloat(), "#66FFFFFF", "#FFFFFFFF", 2)
+                } else {
+                    v.scaleX = 1.0f
+                    v.scaleY = 1.0f
+                    v.background = createGlassBg(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
+                }
+            }
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun sendMediaKey(keyCode: Int) {
+        val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        handler.postDelayed({ renderIsland() }, 300)
+    }
+
+    private fun renderIsland() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        if (am.isMusicActive) {
+            islandTitle.text = "Música activa"
+            islandSubtitle.visibility = View.VISIBLE
+            islandControls.visibility = View.VISIBLE
+            if (!islandExpanded) {
+                islandExpanded = true
+                islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
+            }
+        } else {
+            islandTitle.text = "Glass TV"
+            islandSubtitle.visibility = View.GONE
+            islandControls.visibility = View.GONE
+            if (islandExpanded) {
+                islandExpanded = false
+                islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+            }
+        }
+    }
 }

@@ -27,8 +27,6 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    class AppItem(val name: String, val pkg: String, val icon: Drawable, val score: Int)
-
     private lateinit var rootFrame: FrameLayout
     private lateinit var bgImage: ImageView
     private lateinit var clockContainer: LinearLayout
@@ -40,7 +38,6 @@ class MainActivity : AppCompatActivity() {
 
     private var currentBgIndex = 0
     private val totalBgs = 4
-
     private val handler = Handler(Looper.getMainLooper())
     private var isIdle = false
     private val idleRunnable = Runnable { enterIdleMode() }
@@ -57,7 +54,6 @@ class MainActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("glass_prefs", Context.MODE_PRIVATE)
         currentBgIndex = prefs.getInt("bg_index", 0)
-
         val apps = loadInstalledApps()
 
         rootFrame = FrameLayout(this).apply {
@@ -66,9 +62,7 @@ class MainActivity : AppCompatActivity() {
             clipToPadding = false
         }
 
-        bgImage = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-        }
+        bgImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         applyWallpaper(currentBgIndex)
         rootFrame.addView(bgImage, FrameLayout.LayoutParams(-1, -1))
 
@@ -88,7 +82,6 @@ class MainActivity : AppCompatActivity() {
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
 
-        // Reloj gigante centrado (12 horas)
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -121,7 +114,6 @@ class MainActivity : AppCompatActivity() {
         clockContainer.addView(timeText)
         mainLayout.addView(clockContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // Zona inferior: Solo Dock minimalista sin recortes
         bottomZone = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
@@ -164,9 +156,7 @@ class MainActivity : AppCompatActivity() {
             dockContainer.addView(item, lp)
         }
 
-        val divider = View(this).apply {
-            setBackgroundColor(Color.parseColor("#55FFFFFF"))
-        }
+        val divider = View(this).apply { setBackgroundColor(Color.parseColor("#55FFFFFF")) }
         dockContainer.addView(divider, LinearLayout.LayoutParams(dp(1), dp(40)).apply {
             leftMargin = dp(14)
             rightMargin = dp(14)
@@ -177,17 +167,13 @@ class MainActivity : AppCompatActivity() {
             applyWallpaper(currentBgIndex)
             prefs.edit().putInt("bg_index", currentBgIndex).apply()
         }
-        dockContainer.addView(bgBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply {
-            rightMargin = dp(14)
-        })
+        dockContainer.addView(bgBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
 
         val allAppsBtn = createDockTextBtn("APPS", "Todas las aplicaciones") {
             drawerOverlay.visibility = View.VISIBLE
             drawerOverlay.requestFocus()
         }
-        dockContainer.addView(allAppsBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply {
-            rightMargin = dp(14)
-        })
+        dockContainer.addView(allAppsBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
 
         val settingsBtn = createDockTextBtn("•••", "Ajustes del TV") {
             startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
@@ -210,14 +196,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyWallpaper(index: Int) {
         try {
-            val stream = assets.open("bg$index.jpg")
-            bgImage.setImageDrawable(Drawable.createFromStream(stream, null))
-        } catch (_: Exception) {
-            try {
-                val fallback = assets.open("bg.jpg")
-                bgImage.setImageDrawable(Drawable.createFromStream(fallback, null))
-            } catch (_: Exception) {}
-        }
+            bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$index.jpg"), null))
+        } catch (_: Exception) {}
     }
 
     private fun createDockIcon(drawable: Drawable, label: String, onClick: () -> Unit): View {
@@ -232,7 +212,6 @@ class MainActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         box.addView(img, FrameLayout.LayoutParams(-1, -1))
-
         box.setOnFocusChangeListener { v, hasFocus ->
             resetIdleTimer()
             if (hasFocus) {
@@ -267,10 +246,118 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
         }
         box.addView(tv, FrameLayout.LayoutParams(-1, -1))
-
         box.setOnFocusChangeListener { v, hasFocus ->
             resetIdleTimer()
             if (hasFocus) {
                 dockLabel.text = label
                 v.bringToFront()
                 v.scaleX = 1.18f
+                v.scaleY = 1.18f
+                v.translationY = -dp(7).toFloat()
+                v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
+            } else {
+                v.scaleX = 1.0f
+                v.scaleY = 1.0f
+                v.translationY = 0f
+                v.background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
+            }
+        }
+        box.setOnClickListener { onClick() }
+        return box
+    }
+private fun createAppDrawer(apps: Array): LinearLayout {
+val container = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+visibility = View.GONE
+setBackgroundColor(Color.parseColor("#F00E121E"))
+setPadding(dp(48), dp(30), dp(48), dp(30))
+}
+val header = TextView(this).apply {
+text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
+setTextColor(Color.WHITE)
+setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+typeface = Typeface.DEFAULT_BOLD
+setPadding(0, 0, 0, dp(18))
+}
+container.addView(header)
+val scroll = ScrollView(this)
+val grid = GridLayout(this).apply { columnCount = 6 }
+for (app in apps) {
+val item = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+gravity = Gravity.CENTER
+setPadding(dp(8), dp(12), dp(8), dp(12))
+isFocusable = true
+isFocusableInTouchMode = true
+background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+}
+val icon = ImageView(this).apply { setImageDrawable(app.icon) }
+val name = TextView(this).apply {
+text = app.name
+setTextColor(Color.WHITE)
+setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+gravity = Gravity.CENTER
+maxLines = 1
+ellipsize = TextUtils.TruncateAt.END
+setPadding(0, dp(6), 0, 0)
+}
+item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+item.addView(name, LinearLayout.LayoutParams(-1, -2))
+item.setOnFocusChangeListener { v, hasFocus ->
+if (hasFocus) {
+v.scaleX = 1.06f
+v.scaleY = 1.06f
+v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
+} else {
+v.scaleX = 1.0f
+v.scaleY = 1.0f
+v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+}
+}
+item.setOnClickListener { launchApp(app.pkg) }
+val glp = GridLayout.LayoutParams().apply {
+width = dp(132)
+setMargins(dp(6), dp(6), dp(6), dp(6))
+}
+grid.addView(item, glp)
+}
+scroll.addView(grid)
+container.addView(scroll)
+return container
+}
+private fun updateClock() {
+val now = Date()
+timeText.text = SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
+val rawDate = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
+dateText.text = rawDate.substring(0, 1).uppercase() + rawDate.substring(1)
+}
+private fun resetIdleTimer() {
+if (isIdle) {
+isIdle = false
+bottomZone.animate().alpha(1f).setDuration(400).start()
+clockContainer.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(400).start()
+}
+handler.removeCallbacks(idleRunnable)
+handler.postDelayed(idleRunnable, 120000)
+}
+private fun enterIdleMode() {
+if (drawerOverlay.visibility == View.VISIBLE) return
+isIdle = true
+bottomZone.animate().alpha(0f).setDuration(600).start()
+clockContainer.animate().translationY(dp(90).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(600).start()
+}
+override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+if (event.action == KeyEvent.ACTION_DOWN) {
+if (isIdle) {
+resetIdleTimer()
+return true
+}
+resetIdleTimer()
+if (event.keyCode == KeyEvent.KEYCODE_BACK && drawerOverlay.visibility == View.VISIBLE) {
+drawerOverlay.visibility = View.GONE
+return true
+}
+}
+return super.dispatchKeyEvent(event)
+}
+}

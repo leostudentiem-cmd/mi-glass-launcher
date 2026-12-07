@@ -24,6 +24,8 @@ class DynamicIslandController(private val ctx: Context) {
     private val playPauseBtn: TextView
     private var activeController: MediaController? = null
     private var isExpanded = false
+    private fun dp(v: Int): Int = ctx.dp(v)
+    private fun createGlassBg(r: Float, f: String, s: String, w: Int) = ctx.createGlassBg(r, f, s, w)
 
     init {
         rootPill = LinearLayout(ctx).apply {

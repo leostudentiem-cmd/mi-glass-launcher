@@ -26,8 +26,8 @@ class DynamicIslandController(private val ctx: Context) {
     private var activeController: MediaController? = null
     private var isExpanded = false
 
-    private fun dp(v: Int): Int = ctx.dp(v)
-    private fun glass(r: Float, f: String, s: String, w: Int) = ctx.createGlassBg(r, f, s, w)
+        private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), ctx.resources.displayMetrics).toInt()
+    private fun glass(r: Float, f: String, s: String, w: Int) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = r; setColor(Color.parseColor(f)); setStroke(dp(w), Color.parseColor(s)) }
 
     init {
         rootPill = LinearLayout(ctx).apply {

@@ -46,8 +46,7 @@ class MainActivity : AppCompatActivity() {
    private val clockRunnable = object : Runnable {
     override fun run() {
         updateClock()
-        island.refresh()
-        handler.postDelayed(this, 2000)
+        handler.postDelayed(this, 1000)
     }
 }
 

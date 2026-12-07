@@ -26,7 +26,7 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    data class AppItem(val name: String, val pkg: String, val icon: Drawable, val score: Int)
+    class AppItem(val name: String, val pkg: String, val icon: Drawable, val score: Int)
 
     private lateinit var rootFrame: FrameLayout
     private lateinit var clockContainer: LinearLayout
@@ -269,7 +269,7 @@ class MainActivity : AppCompatActivity() {
                 dockLabel.text = label
                 v.scaleX = 1.15f
                 v.scaleY = 1.15f
-v.translationY = -dp(4).toFloat()
+                v.translationY = -dp(4).toFloat()
 v.background = createGlassBg(dp(14).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
 } else {
 v.scaleX = 1.0f
@@ -313,7 +313,7 @@ v.background = createGlassBg(dp(14).toFloat(), "#22FFFFFF", "#38FFFFFF", 1)
 box.setOnClickListener { onClick() }
 return box
 }
-private fun createAppDrawer(apps: List): LinearLayout {
+private fun createAppDrawer(apps: Array): LinearLayout {
 val container = LinearLayout(this).apply {
 orientation = LinearLayout.VERTICAL
 visibility = View.GONE
@@ -383,13 +383,13 @@ setColor(Color.parseColor(fillHex))
 setStroke(dp(strokeDp), Color.parseColor(strokeHex))
 }
 }
-private fun loadInstalledApps(): List {
+private fun loadInstalledApps(): Array {
 val pm = packageManager
-val seen = mutableSetOf()
-val hidden = listOf("settings", "ajustes", "configuracion", "consola", "shell", "glass tv")
-val priority = listOf("disney", "youtube", "max", "hbo", "prime", "netflix", "spotify", "magis", "stremio", "plex")
-val list = mutableListOf()
-val intents = listOf(
+val seen = HashSet()
+val hidden = arrayOf("settings", "ajustes", "configuracion", "consola", "shell", "glass tv")
+val priority = arrayOf("disney", "youtube", "max", "hbo", "prime", "netflix", "spotify", "magis", "stremio", "plex")
+val list = ArrayList()
+val intents = arrayOf(
 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
 )
@@ -400,13 +400,21 @@ if (pkg == packageName || seen.contains(pkg)) continue
 seen.add(pkg)
 val name = info.loadLabel(pm).toString()
 val low = "$name $pkg".lowercase()
-if (hidden.any { low.contains(it) }) continue
-val idx = priority.indexOfFirst { low.contains(it) }
-list.add(AppItem(name, pkg, info.loadIcon(pm), if (idx == -1) 999 else idx))
+var isHidden = false
+for (h in hidden) {
+if (low.contains(h)) isHidden = true
+}
+if (isHidden) continue
+var score = 999
+for (p in priority.indices) {
+if (score == 999 && low.contains(priority[p])) score = p
+}
+list.add(AppItem(name, pkg, info.loadIcon(pm), score))
 }
 }
-list.sortBy { it.score }
-return list
+val arr = list.toTypedArray()
+arr.sortBy { it.score }
+return arr
 }
 private fun launchApp(pkg: String) {
 val intent = packageManager.getLeanbackLaunchIntentForPackage(pkg)
@@ -416,8 +424,8 @@ if (intent != null) startActivity(intent)
 private fun updateClock() {
 val now = Date()
 timeText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-dateText.text = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
-.replaceFirstChar { it.uppercase() }
+val rawDate = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
+dateText.text = rawDate.substring(0, 1).uppercase() + rawDate.substring(1)
 }
 private fun resetIdleTimer() {
 if (isIdle) {

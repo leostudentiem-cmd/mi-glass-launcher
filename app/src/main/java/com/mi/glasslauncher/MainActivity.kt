@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawerOverlay: LinearLayout
     private lateinit var timeText: TextView
     private lateinit var dateText: TextView
+    private lateinit var island: DynamicIslandController
 
     private var currentBgIndex = 0
     private val totalBgs = 4
@@ -42,12 +43,14 @@ class MainActivity : AppCompatActivity() {
     private var isIdle = false
     private val idleRunnable = Runnable { enterIdleMode() }
 
-    private val clockRunnable = object : Runnable {
-        override fun run() {
-            updateClock()
-            handler.postDelayed(this, 10000)
-        }
+   private val clockRunnable = object : Runnable {
+    override fun run() {
+        updateClock()
+        island.refresh()
+        handler.postDelayed(this, 2000)
     }
+}
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +84,15 @@ class MainActivity : AppCompatActivity() {
             clipToPadding = false
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
+island = DynamicIslandController(this)
+val islandWrapper = LinearLayout(this).apply {
+    gravity = Gravity.CENTER
+    setPadding(0, 0, 0, dp(8))
+    clipChildren = false
+    clipToPadding = false
+}
+islandWrapper.addView(island.rootPill)
+mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
 
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -277,7 +289,7 @@ setBackgroundColor(Color.parseColor("#F00E121E"))
 setPadding(dp(48), dp(30), dp(48), dp(30))
 }
 val header = TextView(this).apply {
-text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
+text = "Todas las aplicaciones"
 setTextColor(Color.WHITE)
 setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
 typeface = Typeface.DEFAULT_BOLD

@@ -43,13 +43,12 @@ class MainActivity : AppCompatActivity() {
     private var isIdle = false
     private val idleRunnable = Runnable { enterIdleMode() }
 
-   private val clockRunnable = object : Runnable {
-    override fun run() {
-        updateClock()
-        handler.postDelayed(this, 1000)
+    private val clockRunnable = object : Runnable {
+        override fun run() {
+            updateClock()
+            handler.postDelayed(this, 10000)
+        }
     }
-}
-
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,25 +77,26 @@ class MainActivity : AppCompatActivity() {
 
         val mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(36), dp(48), dp(28))
+            setPadding(dp(48), dp(26), dp(48), dp(28))
             clipChildren = false
             clipToPadding = false
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
-island = DynamicIslandController(this)
-val islandWrapper = LinearLayout(this).apply {
-    gravity = Gravity.CENTER
-    setPadding(0, 0, 0, dp(8))
-    clipChildren = false
-    clipToPadding = false
-}
-islandWrapper.addView(island.rootPill)
-mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
+
+        island = DynamicIslandController(this)
+        val islandWrapper = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(8))
+            clipChildren = false
+            clipToPadding = false
+        }
+        islandWrapper.addView(island.rootPill)
+        mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
 
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(24), 0, 0)
+            setPadding(0, dp(12), 0, 0)
         }
 
         val weatherText = TextView(this).apply {
@@ -114,7 +114,7 @@ mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
 
         timeText = TextView(this).apply {
             setTextColor(Color.parseColor("#A6FFFFFF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 112f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 108f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.CENTER
             setPadding(0, -dp(12), 0, 0)
@@ -217,8 +217,7 @@ mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
             isFocusableInTouchMode = true
             background = createGlassBg(dp(16).toFloat(), "#00FFFFFF", "#00FFFFFF", 2)
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-clipToOutline = true
-
+            clipToOutline = true
         }
         val img = ImageView(this).apply {
             setImageDrawable(drawable)
@@ -266,20 +265,20 @@ clipToOutline = true
                 dockLabel.text = label
                 v.z = 20f
                 v.scaleX = 1.18f
-                v.scaleY = 1.18f
-                v.translationY = -dp(7).toFloat()
-                v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
-            } else {
-                v.z = 0f
-                v.scaleX = 1.0f
-                v.scaleY = 1.0f
-                v.translationY = 0f
-                v.background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
-            }
-        }
-        box.setOnClickListener { onClick() }
-        return box
-    }
+v.scaleY = 1.18f
+v.translationY = -dp(7).toFloat()
+v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
+} else {
+v.z = 0f
+v.scaleX = 1.0f
+v.scaleY = 1.0f
+v.translationY = 0f
+v.background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
+}
+}
+box.setOnClickListener { onClick() }
+return box
+}
 private fun createAppDrawer(apps: Array): LinearLayout {
 val container = LinearLayout(this).apply {
 orientation = LinearLayout.VERTICAL
@@ -288,7 +287,7 @@ setBackgroundColor(Color.parseColor("#F00E121E"))
 setPadding(dp(48), dp(30), dp(48), dp(30))
 }
 val header = TextView(this).apply {
-text = "Todas las aplicaciones"
+text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
 setTextColor(Color.WHITE)
 setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
 typeface = Typeface.DEFAULT_BOLD

@@ -204,12 +204,14 @@ class MainActivity : AppCompatActivity() {
         val box = FrameLayout(this).apply {
             isFocusable = true
             isFocusableInTouchMode = true
-            setPadding(dp(3), dp(3), dp(3), dp(3))
             background = createGlassBg(dp(16).toFloat(), "#00FFFFFF", "#00FFFFFF", 2)
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+clipToOutline = true
+
         }
         val img = ImageView(this).apply {
             setImageDrawable(drawable)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+            scaleType = ImageView.ScaleType.CENTER_CROP
         }
         box.addView(img, FrameLayout.LayoutParams(-1, -1))
         box.setOnFocusChangeListener { v, hasFocus ->

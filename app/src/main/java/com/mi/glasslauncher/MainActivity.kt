@@ -1,19 +1,26 @@
 package com.mi.glasslauncher
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.service.notification.NotificationListenerService
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -25,6 +32,62 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+class MediaListener : NotificationListenerService() {
+    companion object {
+        var currentSong: String? = null
+        var currentArtist: String? = null
+        var isPlaying: Boolean = false
+        var activeController: MediaController? = null
+        var onUpdate: (() -> Unit)? = null
+    }
+    private var mgr: MediaSessionManager? = null
+    private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        bindController(controllers?.firstOrNull())
+    }
+    private val mediaCallback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            currentSong = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            currentArtist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            onUpdate?.invoke()
+        }
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            isPlaying = state?.state == PlaybackState.STATE_PLAYING
+            onUpdate?.invoke()
+        }
+    }
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        try {
+            mgr = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val comp = ComponentName(this, MediaListener::class.java)
+            mgr?.addOnActiveSessionsChangedListener(sessionListener, comp)
+            bindController(mgr?.getActiveSessions(comp)?.firstOrNull())
+        } catch (_: Exception) {}
+    }
+    private fun bindController(controller: MediaController?) {
+        try { activeController?.unregisterCallback(mediaCallback) } catch (_: Exception) {}
+        activeController = controller
+        if (controller != null) {
+            controller.registerCallback(mediaCallback)
+            currentSong = controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            currentArtist = controller.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            isPlaying = controller.playbackState?.state == PlaybackState.STATE_PLAYING
+        } else {
+            currentSong = null
+            currentArtist = null
+            isPlaying = false
+        }
+        onUpdate?.invoke()
+    }
+    override fun onDestroy() {
+        try {
+            mgr?.removeOnActiveSessionsChangedListener(sessionListener)
+            activeController?.unregisterCallback(mediaCallback)
+        } catch (_: Exception) {}
+        super.onDestroy()
+    }
+}
+
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rootFrame: FrameLayout
@@ -35,7 +98,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var drawerOverlay: LinearLayout
     private lateinit var timeText: TextView
     private lateinit var dateText: TextView
-    private lateinit var island: DynamicIslandController
+
+    private lateinit var islandPill: LinearLayout
+    private lateinit var islandTitle: TextView
+    private lateinit var islandArtist: TextView
+    private lateinit var islandControls: LinearLayout
+    private lateinit var islandPlayBtn: TextView
+    private var islandExpanded = false
 
     private var currentBgIndex = 0
     private val totalBgs = 4
@@ -83,16 +152,16 @@ class MainActivity : AppCompatActivity() {
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
 
-        island = DynamicIslandController(this)
+        // Isla Dinamica arriba
         val islandWrapper = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(8))
             clipChildren = false
             clipToPadding = false
         }
-        islandWrapper.addView(island.rootPill)
+        islandPill = buildDynamicIsland()
+        islandWrapper.addView(islandPill)
         mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
-
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -200,11 +269,118 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(rootFrame)
         updateClock()
+        MediaListener.onUpdate = { handler.post { renderIsland() } }
+        renderIsland()
         handler.post(clockRunnable)
         resetIdleTimer()
         firstDockView?.requestFocus()
     }
 
+    private fun buildDynamicIsland(): LinearLayout {
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(9), dp(18), dp(9))
+            background = createGlassBg(dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
+        }
+        val dot = TextView(this).apply {
+            text = "♫"
+            setTextColor(Color.parseColor("#30D158"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, dp(10), 0)
+        }
+        pill.addView(dot)
+
+        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        islandTitle = TextView(this).apply {
+            text = "Glass TV"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        islandArtist = TextView(this).apply {
+            text = ""
+            setTextColor(Color.parseColor("#99FFFFFF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = View.GONE
+        }
+        textCol.addView(islandTitle)
+        textCol.addView(islandArtist)
+        pill.addView(textCol, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(10) })
+
+        islandControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        val prevBtn = createIslandBtn("⏮") { MediaListener.activeController?.transportControls?.skipToPrevious() }
+        islandPlayBtn = createIslandBtn("⏯") {
+            if (MediaListener.isPlaying) MediaListener.activeController?.transportControls?.pause()
+            else MediaListener.activeController?.transportControls?.play()
+        }
+        val nextBtn = createIslandBtn("⏭") { MediaListener.activeController?.transportControls?.skipToNext() }
+
+        islandControls.addView(prevBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
+        islandControls.addView(islandPlayBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
+        islandControls.addView(nextBtn, LinearLayout.LayoutParams(dp(34), dp(34)) as ViewGroup.LayoutParams)
+        pill.addView(islandControls)
+        return pill
+    }
+
+    private fun createIslandBtn(symbol: String, action: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = symbol
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
+            setOnFocusChangeListener { v, hasFocus ->
+                if (hasFocus) {
+                    v.scaleX = 1.15f
+                    v.scaleY = 1.15f
+                    v.background = createGlassBg(dp(17).toFloat(), "#66FFFFFF", "#FFFFFFFF", 2)
+                } else {
+                    v.scaleX = 1.0f
+                    v.scaleY = 1.0f
+                    v.background = createGlassBg(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
+                }
+            }
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun renderIsland() {
+        val song = MediaListener.currentSong
+        val artist = MediaListener.currentArtist
+        if (!song.isNullOrEmpty()) {
+            islandTitle.text = song
+            islandTitle.maxWidth = dp(240)
+            islandArtist.text = if (!artist.isNullOrEmpty()) artist else "Reproduciendo"
+            islandArtist.maxWidth = dp(240)
+            islandArtist.visibility = View.VISIBLE
+            islandControls.visibility = View.VISIBLE
+            islandPlayBtn.text = if (MediaListener.isPlaying) "⏸" else "▶"
+            if (!islandExpanded) {
+                islandExpanded = true
+                islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
+            }
+        } else {
+            islandTitle.text = "Glass TV"
+            islandArtist.visibility = View.GONE
+            islandControls.visibility = View.GONE
+            if (islandExpanded) {
+                islandExpanded = false
+                islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+            }
+        }
+    }
     private fun applyWallpaper(index: Int) {
         try {
             bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$index.jpg"), null))
@@ -265,113 +441,118 @@ class MainActivity : AppCompatActivity() {
                 dockLabel.text = label
                 v.z = 20f
                 v.scaleX = 1.18f
-v.scaleY = 1.18f
-v.translationY = -dp(7).toFloat()
-v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
-} else {
-v.z = 0f
-v.scaleX = 1.0f
-v.scaleY = 1.0f
-v.translationY = 0f
-v.background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
-}
-}
-box.setOnClickListener { onClick() }
-return box
-}
-private fun createAppDrawer(apps: Array): LinearLayout {
-val container = LinearLayout(this).apply {
-orientation = LinearLayout.VERTICAL
-visibility = View.GONE
-setBackgroundColor(Color.parseColor("#F00E121E"))
-setPadding(dp(48), dp(30), dp(48), dp(30))
-}
-val header = TextView(this).apply {
-text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
-setTextColor(Color.WHITE)
-setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-typeface = Typeface.DEFAULT_BOLD
-setPadding(0, 0, 0, dp(18))
-}
-container.addView(header)
-val scroll = ScrollView(this)
-val grid = GridLayout(this).apply { columnCount = 6 }
-for (app in apps) {
-val item = LinearLayout(this).apply {
-orientation = LinearLayout.VERTICAL
-gravity = Gravity.CENTER
-setPadding(dp(8), dp(12), dp(8), dp(12))
-isFocusable = true
-isFocusableInTouchMode = true
-background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
-}
-val icon = ImageView(this).apply { setImageDrawable(app.icon) }
-val name = TextView(this).apply {
-text = app.name
-setTextColor(Color.WHITE)
-setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-gravity = Gravity.CENTER
-maxLines = 1
-ellipsize = TextUtils.TruncateAt.END
-setPadding(0, dp(6), 0, 0)
-}
-item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
-item.addView(name, LinearLayout.LayoutParams(-1, -2))
-item.setOnFocusChangeListener { v, hasFocus ->
-if (hasFocus) {
-v.scaleX = 1.06f
-v.scaleY = 1.06f
-v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
-} else {
-v.scaleX = 1.0f
-v.scaleY = 1.0f
-v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
-}
-}
-item.setOnClickListener { launchApp(app.pkg) }
-val glp = GridLayout.LayoutParams().apply {
-width = dp(132)
-setMargins(dp(6), dp(6), dp(6), dp(6))
-}
-grid.addView(item, glp)
-}
-scroll.addView(grid)
-container.addView(scroll)
-return container
-}
-private fun updateClock() {
-val now = Date()
-timeText.text = SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
-val rawDate = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
-dateText.text = rawDate.substring(0, 1).uppercase() + rawDate.substring(1)
-}
-private fun resetIdleTimer() {
-if (isIdle) {
-isIdle = false
-bottomZone.animate().alpha(1f).setDuration(400).start()
-clockContainer.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(400).start()
-}
-handler.removeCallbacks(idleRunnable)
-handler.postDelayed(idleRunnable, 120000)
-}
-private fun enterIdleMode() {
-if (drawerOverlay.visibility == View.VISIBLE) return
-isIdle = true
-bottomZone.animate().alpha(0f).setDuration(600).start()
-clockContainer.animate().translationY(dp(90).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(600).start()
-}
-override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-if (event.action == KeyEvent.ACTION_DOWN) {
-if (isIdle) {
-resetIdleTimer()
-return true
-}
-resetIdleTimer()
-if (event.keyCode == KeyEvent.KEYCODE_BACK && drawerOverlay.visibility == View.VISIBLE) {
-drawerOverlay.visibility = View.GONE
-return true
-}
-}
-return super.dispatchKeyEvent(event)
-}
+                v.scaleY = 1.18f
+                v.translationY = -dp(7).toFloat()
+                v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
+            } else {
+                v.z = 0f
+                v.scaleX = 1.0f
+                v.scaleY = 1.0f
+                v.translationY = 0f
+                v.background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
+            }
+        }
+        box.setOnClickListener { onClick() }
+        return box
+    }
+
+    private fun createAppDrawer(apps: Array<AppItem>): LinearLayout {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#F00E121E"))
+            setPadding(dp(48), dp(30), dp(48), dp(30))
+        }
+        val header = TextView(this).apply {
+            text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(18))
+        }
+        container.addView(header)
+        val scroll = ScrollView(this)
+        val grid = GridLayout(this).apply { columnCount = 6 }
+        for (app in apps) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+            }
+            val icon = ImageView(this).apply { setImageDrawable(app.icon) }
+            val name = TextView(this).apply {
+                text = app.name
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(6), 0, 0)
+            }
+            item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+            item.addView(name, LinearLayout.LayoutParams(-1, -2))
+            item.setOnFocusChangeListener { v, hasFocus ->
+                if (hasFocus) {
+                    v.scaleX = 1.06f
+                    v.scaleY = 1.06f
+                    v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
+                } else {
+                    v.scaleX = 1.0f
+                    v.scaleY = 1.0f
+                    v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+                }
+            }
+            item.setOnClickListener { launchApp(app.pkg) }
+            val glp = GridLayout.LayoutParams().apply {
+                width = dp(132)
+                setMargins(dp(6), dp(6), dp(6), dp(6))
+            }
+            grid.addView(item, glp)
+        }
+        scroll.addView(grid)
+        container.addView(scroll)
+        return container
+    }
+
+    private fun updateClock() {
+        val now = Date()
+        timeText.text = SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
+        val rawDate = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
+        dateText.text = rawDate.substring(0, 1).uppercase() + rawDate.substring(1)
+    }
+
+    private fun resetIdleTimer() {
+        if (isIdle) {
+            isIdle = false
+            bottomZone.animate().alpha(1f).setDuration(400).start()
+            clockContainer.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(400).start()
+        }
+        handler.removeCallbacks(idleRunnable)
+        handler.postDelayed(idleRunnable, 120000)
+    }
+
+    private fun enterIdleMode() {
+        if (drawerOverlay.visibility == View.VISIBLE) return
+        isIdle = true
+        bottomZone.animate().alpha(0f).setDuration(600).start()
+        clockContainer.animate().translationY(dp(90).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(600).start()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (isIdle) {
+                resetIdleTimer()
+                return true
+            }
+            resetIdleTimer()
+            if (event.keyCode == KeyEvent.KEYCODE_BACK && drawerOverlay.visibility == View.VISIBLE) {
+                drawerOverlay.visibility = View.GONE
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
 }

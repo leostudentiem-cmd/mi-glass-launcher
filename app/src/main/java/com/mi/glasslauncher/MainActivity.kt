@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,7 +14,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -38,13 +36,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var timeText: TextView
     private lateinit var dateText: TextView
 
-    private lateinit var islandPill: LinearLayout
-    private lateinit var islandTitle: TextView
-    private lateinit var islandArtist: TextView
-    private lateinit var islandControls: LinearLayout
-    private lateinit var islandPlayBtn: TextView
-    private var islandExpanded = false
-
     private var currentBgIndex = 0
     private val totalBgs = 4
     private val handler = Handler(Looper.getMainLooper())
@@ -54,8 +45,7 @@ class MainActivity : AppCompatActivity() {
     private val clockRunnable = object : Runnable {
         override fun run() {
             updateClock()
-            renderIsland()
-            handler.postDelayed(this, 3000)
+            handler.postDelayed(this, 10000)
         }
     }
 
@@ -86,26 +76,16 @@ class MainActivity : AppCompatActivity() {
 
         val mainLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(48), dp(26), dp(48), dp(28))
+            setPadding(dp(48), dp(36), dp(48), dp(28))
             clipChildren = false
             clipToPadding = false
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
 
-        val islandWrapper = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(8))
-            clipChildren = false
-            clipToPadding = false
-        }
-        islandPill = buildDynamicIsland()
-        islandWrapper.addView(islandPill)
-        mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
-
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dp(24), 0, 0)
         }
 
         val weatherText = TextView(this).apply {
@@ -123,7 +103,7 @@ class MainActivity : AppCompatActivity() {
 
         timeText = TextView(this).apply {
             setTextColor(Color.parseColor("#A6FFFFFF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 108f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 112f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.CENTER
             setPadding(0, -dp(12), 0, 0)
@@ -209,116 +189,9 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(rootFrame)
         updateClock()
-        renderIsland()
         handler.post(clockRunnable)
         resetIdleTimer()
         firstDockView?.requestFocus()
-    }
-    private fun buildDynamicIsland(): LinearLayout {
-        val pill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(9), dp(18), dp(9))
-            background = createGlassBg(dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
-        }
-        val dot = TextView(this).apply {
-            text = "♫"
-            setTextColor(Color.parseColor("#30D158"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, dp(10), 0)
-        }
-        pill.addView(dot)
-
-        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        islandTitle = TextView(this).apply {
-            text = "Glass TV"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.DEFAULT_BOLD
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-        islandArtist = TextView(this).apply {
-            text = ""
-            setTextColor(Color.parseColor("#99FFFFFF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            visibility = View.GONE
-        }
-        textCol.addView(islandTitle)
-        textCol.addView(islandArtist)
-        pill.addView(textCol, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(10) })
-
-        islandControls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-        }
-        val prevBtn = createIslandBtn("⏮") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
-        islandPlayBtn = createIslandBtn("⏯") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
-        val nextBtn = createIslandBtn("⏭") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
-
-        islandControls.addView(prevBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
-        islandControls.addView(islandPlayBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
-        islandControls.addView(nextBtn, LinearLayout.LayoutParams(dp(34), dp(34)) as ViewGroup.LayoutParams)
-        pill.addView(islandControls)
-        return pill
-    }
-
-    private fun createIslandBtn(symbol: String, action: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = symbol
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            isFocusable = true
-            isFocusableInTouchMode = true
-            background = createGlassBg(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
-            setOnFocusChangeListener { v, hasFocus ->
-                if (hasFocus) {
-                    v.scaleX = 1.15f
-                    v.scaleY = 1.15f
-                    v.background = createGlassBg(dp(17).toFloat(), "#66FFFFFF", "#FFFFFFFF", 2)
-                } else {
-                    v.scaleX = 1.0f
-                    v.scaleY = 1.0f
-                    v.background = createGlassBg(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
-                }
-            }
-            setOnClickListener { action() }
-        }
-    }
-
-    private fun sendMediaKey(keyCode: Int) {
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        handler.postDelayed({ renderIsland() }, 300)
-    }
-
-    private fun renderIsland() {
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (am.isMusicActive) {
-            islandTitle.text = "Música reproduciéndose"
-            islandArtist.text = "Control multimedia activo"
-            islandArtist.visibility = View.VISIBLE
-            islandControls.visibility = View.VISIBLE
-            islandPlayBtn.text = "⏸"
-            if (!islandExpanded) {
-                islandExpanded = true
-                islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
-            }
-        } else {
-            islandTitle.text = "Glass TV"
-            islandArtist.visibility = View.GONE
-            islandControls.visibility = View.GONE
-            if (islandExpanded) {
-                islandExpanded = false
-                islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
-            }
-        }
     }
 
     private fun applyWallpaper(index: Int) {
@@ -333,7 +206,8 @@ class MainActivity : AppCompatActivity() {
             isFocusableInTouchMode = true
             background = createGlassBg(dp(16).toFloat(), "#00FFFFFF", "#00FFFFFF", 2)
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            clipToOutline = true
+clipToOutline = true
+
         }
         val img = ImageView(this).apply {
             setImageDrawable(drawable)
@@ -395,57 +269,56 @@ class MainActivity : AppCompatActivity() {
         box.setOnClickListener { onClick() }
         return box
     }
-
-    private fun createAppDrawer(apps: Array<AppItem>): LinearLayout {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            setBackgroundColor(Color.parseColor("#F00E121E"))
-            setPadding(dp(48), dp(30), dp(48), dp(30))
-        }
-        val header = TextView(this).apply {
-            text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, dp(18))
-        }
-        container.addView(header)
-        val scroll = ScrollView(this)
-        val grid = GridLayout(this).apply { columnCount = 6 }
-        for (app in apps) {
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(8), dp(12), dp(8), dp(12))
-                isFocusable = true
-                isFocusableInTouchMode = true
-                background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
-            }
-            val icon = ImageView(this).apply { setImageDrawable(app.icon) }
-            val name = TextView(this).apply {
-                text = app.name
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dp(6), 0, 0)
-            }
-            item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
-            item.addView(name, LinearLayout.LayoutParams(-1, -2))
-            item.setOnFocusChangeListener { v, hasFocus ->
-                if (hasFocus) {
-                    v.scaleX = 1.06f
-                    v.scaleY = 1.06f
-                    v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
-                } else {
-                    v.scaleX = 1.0f
-                    v.scaleY = 1.0f
-                    v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
-                }
-            }
-            item.setOnClickListener { launchApp(app.pkg) }
+private fun createAppDrawer(apps: Array): LinearLayout {
+val container = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+visibility = View.GONE
+setBackgroundColor(Color.parseColor("#F00E121E"))
+setPadding(dp(48), dp(30), dp(48), dp(30))
+}
+val header = TextView(this).apply {
+text = "Todas las aplicaciones  (Presiona ATRÁS para volver)"
+setTextColor(Color.WHITE)
+setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+typeface = Typeface.DEFAULT_BOLD
+setPadding(0, 0, 0, dp(18))
+}
+container.addView(header)
+val scroll = ScrollView(this)
+val grid = GridLayout(this).apply { columnCount = 6 }
+for (app in apps) {
+val item = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+gravity = Gravity.CENTER
+setPadding(dp(8), dp(12), dp(8), dp(12))
+isFocusable = true
+isFocusableInTouchMode = true
+background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+}
+val icon = ImageView(this).apply { setImageDrawable(app.icon) }
+val name = TextView(this).apply {
+text = app.name
+setTextColor(Color.WHITE)
+setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+gravity = Gravity.CENTER
+maxLines = 1
+ellipsize = TextUtils.TruncateAt.END
+setPadding(0, dp(6), 0, 0)
+}
+item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+item.addView(name, LinearLayout.LayoutParams(-1, -2))
+item.setOnFocusChangeListener { v, hasFocus ->
+if (hasFocus) {
+v.scaleX = 1.06f
+v.scaleY = 1.06f
+v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
+} else {
+v.scaleX = 1.0f
+v.scaleY = 1.0f
+v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+}
+}
+item.setOnClickListener { launchApp(app.pkg) }
 val glp = GridLayout.LayoutParams().apply {
 width = dp(132)
 setMargins(dp(6), dp(6), dp(6), dp(6))

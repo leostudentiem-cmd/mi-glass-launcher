@@ -12,6 +12,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -24,17 +25,16 @@ class DynamicIslandController(private val ctx: Context) {
     private val playPauseBtn: TextView
     private var activeController: MediaController? = null
     private var isExpanded = false
+
     private fun dp(v: Int): Int = ctx.dp(v)
-    private fun createGlassBg(r: Float, f: String, s: String, w: Int) = ctx.createGlassBg(r, f, s, w)
+    private fun glass(r: Float, f: String, s: String, w: Int) = ctx.createGlassBg(r, f, s, w)
 
     init {
         rootPill = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(18), ctx.dp(9), ctx.dp(18), ctx.dp(9))
-            background = ctx.createGlassBg(ctx.dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
-            clipChildren = false
-            clipToPadding = false
+            setPadding(dp(18), dp(9), dp(18), dp(9))
+            background = glass(dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
         }
 
         val dot = TextView(ctx).apply {
@@ -42,14 +42,11 @@ class DynamicIslandController(private val ctx: Context) {
             setTextColor(Color.parseColor("#30D158"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, ctx.dp(10), 0)
+            setPadding(0, 0, dp(10), 0)
         }
         rootPill.addView(dot)
 
-        val textCol = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
+        val textCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         titleView = TextView(ctx).apply {
             text = "Glass TV"
             setTextColor(Color.WHITE)
@@ -58,21 +55,17 @@ class DynamicIslandController(private val ctx: Context) {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         }
-
         artistView = TextView(ctx).apply {
-            text = "Sin reproducción"
+            text = ""
             setTextColor(Color.parseColor("#99FFFFFF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             visibility = View.GONE
         }
-
         textCol.addView(titleView)
         textCol.addView(artistView)
-        val colLp = LinearLayout.LayoutParams(-2, -2)
-        colLp.rightMargin = ctx.dp(8)
-        rootPill.addView(textCol, colLp)
+        rootPill.addView(textCol, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(10) })
 
         controlsBox = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -88,15 +81,9 @@ class DynamicIslandController(private val ctx: Context) {
         }
         val nextBtn = createMediaBtn("⏭") { activeController?.transportControls?.skipToNext() }
 
-        val b1 = LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34))
-        b1.rightMargin = ctx.dp(6)
-        val b2 = LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34))
-        b2.rightMargin = ctx.dp(6)
-        val b3 = LinearLayout.LayoutParams(ctx.dp(34), ctx.dp(34))
-
-        controlsBox.addView(prevBtn, b1)
-        controlsBox.addView(playPauseBtn, b2)
-        controlsBox.addView(nextBtn, b3)
+        controlsBox.addView(prevBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
+        controlsBox.addView(playPauseBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
+        controlsBox.addView(nextBtn, LinearLayout.LayoutParams(dp(34), dp(34)) as ViewGroup.LayoutParams)
         rootPill.addView(controlsBox)
     }
 
@@ -108,16 +95,16 @@ class DynamicIslandController(private val ctx: Context) {
             gravity = Gravity.CENTER
             isFocusable = true
             isFocusableInTouchMode = true
-            background = ctx.createGlassBg(ctx.dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
+            background = glass(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
             setOnFocusChangeListener { v, hasFocus ->
                 if (hasFocus) {
                     v.scaleX = 1.15f
                     v.scaleY = 1.15f
-                    v.background = ctx.createGlassBg(ctx.dp(17).toFloat(), "#66FFFFFF", "#FFFFFFFF", 2)
+                    v.background = glass(dp(17).toFloat(), "#66FFFFFF", "#FFFFFFFF", 2)
                 } else {
                     v.scaleX = 1.0f
                     v.scaleY = 1.0f
-                    v.background = ctx.createGlassBg(ctx.dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
+                    v.background = glass(dp(17).toFloat(), "#22FFFFFF", "#44FFFFFF", 1)
                 }
             }
             setOnClickListener { action() }
@@ -130,16 +117,15 @@ class DynamicIslandController(private val ctx: Context) {
             val comp = ComponentName(ctx, MediaListener::class.java)
             val sessions = mgr.getActiveSessions(comp)
             activeController = if (sessions.isNotEmpty()) sessions[0] else null
-
             val meta = activeController?.metadata
             val song = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
             val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
 
             if (!song.isNullOrEmpty()) {
                 titleView.text = song
-                titleView.maxWidth = ctx.dp(240)
+                titleView.maxWidth = dp(240)
                 artistView.text = if (!artist.isNullOrEmpty()) artist else "Reproduciendo"
-                artistView.maxWidth = ctx.dp(240)
+                artistView.maxWidth = dp(240)
                 artistView.visibility = View.VISIBLE
                 controlsBox.visibility = View.VISIBLE
                 val playing = activeController?.playbackState?.state == PlaybackState.STATE_PLAYING

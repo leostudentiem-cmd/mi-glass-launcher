@@ -1,20 +1,15 @@
 package com.mi.glasslauncher
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.service.notification.NotificationListenerService
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -31,62 +26,6 @@ import androidx.appcompat.app.AppCompatActivity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-class MediaListener : NotificationListenerService() {
-    companion object {
-        var currentSong: String? = null
-        var currentArtist: String? = null
-        var isPlaying: Boolean = false
-        var activeController: MediaController? = null
-        var onUpdate: (() -> Unit)? = null
-    }
-    private var mgr: MediaSessionManager? = null
-    private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-        bindController(controllers?.firstOrNull())
-    }
-    private val mediaCallback = object : MediaController.Callback() {
-        override fun onMetadataChanged(metadata: MediaMetadata?) {
-            currentSong = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
-            currentArtist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            onUpdate?.invoke()
-        }
-        override fun onPlaybackStateChanged(state: PlaybackState?) {
-            isPlaying = state?.state == PlaybackState.STATE_PLAYING
-            onUpdate?.invoke()
-        }
-    }
-    override fun onListenerConnected() {
-        super.onListenerConnected()
-        try {
-            mgr = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-            val comp = ComponentName(this, MediaListener::class.java)
-            mgr?.addOnActiveSessionsChangedListener(sessionListener, comp)
-            bindController(mgr?.getActiveSessions(comp)?.firstOrNull())
-        } catch (_: Exception) {}
-    }
-    private fun bindController(controller: MediaController?) {
-        try { activeController?.unregisterCallback(mediaCallback) } catch (_: Exception) {}
-        activeController = controller
-        if (controller != null) {
-            controller.registerCallback(mediaCallback)
-            currentSong = controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
-            currentArtist = controller.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            isPlaying = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-        } else {
-            currentSong = null
-            currentArtist = null
-            isPlaying = false
-        }
-        onUpdate?.invoke()
-    }
-    override fun onDestroy() {
-        try {
-            mgr?.removeOnActiveSessionsChangedListener(sessionListener)
-            activeController?.unregisterCallback(mediaCallback)
-        } catch (_: Exception) {}
-        super.onDestroy()
-    }
-}
 
 class MainActivity : AppCompatActivity() {
 
@@ -115,7 +54,8 @@ class MainActivity : AppCompatActivity() {
     private val clockRunnable = object : Runnable {
         override fun run() {
             updateClock()
-            handler.postDelayed(this, 10000)
+            renderIsland()
+            handler.postDelayed(this, 3000)
         }
     }
 
@@ -152,7 +92,6 @@ class MainActivity : AppCompatActivity() {
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
 
-        // Isla Dinamica arriba
         val islandWrapper = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(8))
@@ -162,6 +101,7 @@ class MainActivity : AppCompatActivity() {
         islandPill = buildDynamicIsland()
         islandWrapper.addView(islandPill)
         mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
+
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -269,13 +209,11 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(rootFrame)
         updateClock()
-        MediaListener.onUpdate = { handler.post { renderIsland() } }
         renderIsland()
         handler.post(clockRunnable)
         resetIdleTimer()
         firstDockView?.requestFocus()
     }
-
     private fun buildDynamicIsland(): LinearLayout {
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -318,12 +256,9 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
         }
-        val prevBtn = createIslandBtn("⏮") { MediaListener.activeController?.transportControls?.skipToPrevious() }
-        islandPlayBtn = createIslandBtn("⏯") {
-            if (MediaListener.isPlaying) MediaListener.activeController?.transportControls?.pause()
-            else MediaListener.activeController?.transportControls?.play()
-        }
-        val nextBtn = createIslandBtn("⏭") { MediaListener.activeController?.transportControls?.skipToNext() }
+        val prevBtn = createIslandBtn("⏮") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+        islandPlayBtn = createIslandBtn("⏯") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+        val nextBtn = createIslandBtn("⏭") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
 
         islandControls.addView(prevBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
         islandControls.addView(islandPlayBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
@@ -356,17 +291,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun sendMediaKey(keyCode: Int) {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        handler.postDelayed({ renderIsland() }, 300)
+    }
+
     private fun renderIsland() {
-        val song = MediaListener.currentSong
-        val artist = MediaListener.currentArtist
-        if (!song.isNullOrEmpty()) {
-            islandTitle.text = song
-            islandTitle.maxWidth = dp(240)
-            islandArtist.text = if (!artist.isNullOrEmpty()) artist else "Reproduciendo"
-            islandArtist.maxWidth = dp(240)
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (am.isMusicActive) {
+            islandTitle.text = "Música reproduciéndose"
+            islandArtist.text = "Control multimedia activo"
             islandArtist.visibility = View.VISIBLE
             islandControls.visibility = View.VISIBLE
-            islandPlayBtn.text = if (MediaListener.isPlaying) "⏸" else "▶"
+            islandPlayBtn.text = "⏸"
             if (!islandExpanded) {
                 islandExpanded = true
                 islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
@@ -381,6 +320,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
     private fun applyWallpaper(index: Int) {
         try {
             bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$index.jpg"), null))
@@ -506,53 +446,49 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             item.setOnClickListener { launchApp(app.pkg) }
-            val glp = GridLayout.LayoutParams().apply {
-                width = dp(132)
-                setMargins(dp(6), dp(6), dp(6), dp(6))
-            }
-            grid.addView(item, glp)
-        }
-        scroll.addView(grid)
-        container.addView(scroll)
-        return container
-    }
-
-    private fun updateClock() {
-        val now = Date()
-        timeText.text = SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
-        val rawDate = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
-        dateText.text = rawDate.substring(0, 1).uppercase() + rawDate.substring(1)
-    }
-
-    private fun resetIdleTimer() {
-        if (isIdle) {
-            isIdle = false
-            bottomZone.animate().alpha(1f).setDuration(400).start()
-            clockContainer.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(400).start()
-        }
-        handler.removeCallbacks(idleRunnable)
-        handler.postDelayed(idleRunnable, 120000)
-    }
-
-    private fun enterIdleMode() {
-        if (drawerOverlay.visibility == View.VISIBLE) return
-        isIdle = true
-        bottomZone.animate().alpha(0f).setDuration(600).start()
-        clockContainer.animate().translationY(dp(90).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(600).start()
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            if (isIdle) {
-                resetIdleTimer()
-                return true
-            }
-            resetIdleTimer()
-            if (event.keyCode == KeyEvent.KEYCODE_BACK && drawerOverlay.visibility == View.VISIBLE) {
-                drawerOverlay.visibility = View.GONE
-                return true
-            }
-        }
-        return super.dispatchKeyEvent(event)
-    }
+val glp = GridLayout.LayoutParams().apply {
+width = dp(132)
+setMargins(dp(6), dp(6), dp(6), dp(6))
+}
+grid.addView(item, glp)
+}
+scroll.addView(grid)
+container.addView(scroll)
+return container
+}
+private fun updateClock() {
+val now = Date()
+timeText.text = SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
+val rawDate = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
+dateText.text = rawDate.substring(0, 1).uppercase() + rawDate.substring(1)
+}
+private fun resetIdleTimer() {
+if (isIdle) {
+isIdle = false
+bottomZone.animate().alpha(1f).setDuration(400).start()
+clockContainer.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(400).start()
+}
+handler.removeCallbacks(idleRunnable)
+handler.postDelayed(idleRunnable, 120000)
+}
+private fun enterIdleMode() {
+if (drawerOverlay.visibility == View.VISIBLE) return
+isIdle = true
+bottomZone.animate().alpha(0f).setDuration(600).start()
+clockContainer.animate().translationY(dp(90).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(600).start()
+}
+override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+if (event.action == KeyEvent.ACTION_DOWN) {
+if (isIdle) {
+resetIdleTimer()
+return true
+}
+resetIdleTimer()
+if (event.keyCode == KeyEvent.KEYCODE_BACK && drawerOverlay.visibility == View.VISIBLE) {
+drawerOverlay.visibility = View.GONE
+return true
+}
+}
+return super.dispatchKeyEvent(event)
+}
 }

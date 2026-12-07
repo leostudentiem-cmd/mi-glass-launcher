@@ -282,7 +282,7 @@ clipToOutline = true
         box.setOnClickListener { onClick() }
         return box
     }
-private fun createAppDrawer(apps: Array): LinearLayout {
+private fun createAppDrawer(apps: Array<AppItem>): LinearLayout {
 val container = LinearLayout(this).apply {
 orientation = LinearLayout.VERTICAL
 visibility = View.GONE

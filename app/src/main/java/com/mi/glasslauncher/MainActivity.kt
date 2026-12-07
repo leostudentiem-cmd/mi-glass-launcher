@@ -216,12 +216,13 @@ class MainActivity : AppCompatActivity() {
             resetIdleTimer()
             if (hasFocus) {
                 dockLabel.text = label
-                v.bringToFront()
+                v.z = 20f
                 v.scaleX = 1.18f
                 v.scaleY = 1.18f
                 v.translationY = -dp(7).toFloat()
                 v.background = createGlassBg(dp(18).toFloat(), "#44FFFFFF", "#FFFFFFFF", 3)
             } else {
+                v.z = 0f
                 v.scaleX = 1.0f
                 v.scaleY = 1.0f
                 v.translationY = 0f
@@ -250,12 +251,13 @@ class MainActivity : AppCompatActivity() {
             resetIdleTimer()
             if (hasFocus) {
                 dockLabel.text = label
-                v.bringToFront()
+                v.z = 20f
                 v.scaleX = 1.18f
                 v.scaleY = 1.18f
                 v.translationY = -dp(7).toFloat()
                 v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
             } else {
+                v.z = 0f
                 v.scaleX = 1.0f
                 v.scaleY = 1.0f
                 v.translationY = 0f

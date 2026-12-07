@@ -1,13 +1,10 @@
 package com.mi.glasslauncher
 
-import android.content.ComponentName
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -23,10 +20,10 @@ class DynamicIslandController(private val ctx: Context) {
     private val artistView: TextView
     private val controlsBox: LinearLayout
     private val playPauseBtn: TextView
-    private var activeController: MediaController? = null
     private var isExpanded = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
-        private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), ctx.resources.displayMetrics).toInt()
+    private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), ctx.resources.displayMetrics).toInt()
     private fun glass(r: Float, f: String, s: String, w: Int) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = r; setColor(Color.parseColor(f)); setStroke(dp(w), Color.parseColor(s)) }
 
     init {
@@ -73,18 +70,22 @@ class DynamicIslandController(private val ctx: Context) {
             visibility = View.GONE
         }
 
-        val prevBtn = createMediaBtn("⏮") { activeController?.transportControls?.skipToPrevious() }
+        val prevBtn = createMediaBtn("⏮") { MediaListener.activeController?.transportControls?.skipToPrevious() }
         playPauseBtn = createMediaBtn("⏯") {
-            val state = activeController?.playbackState?.state
-            if (state == PlaybackState.STATE_PLAYING) activeController?.transportControls?.pause()
-            else activeController?.transportControls?.play()
+            if (MediaListener.isPlaying) MediaListener.activeController?.transportControls?.pause()
+            else MediaListener.activeController?.transportControls?.play()
         }
-        val nextBtn = createMediaBtn("⏭") { activeController?.transportControls?.skipToNext() }
+        val nextBtn = createMediaBtn("⏭") { MediaListener.activeController?.transportControls?.skipToNext() }
 
         controlsBox.addView(prevBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
         controlsBox.addView(playPauseBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) } as ViewGroup.LayoutParams)
         controlsBox.addView(nextBtn, LinearLayout.LayoutParams(dp(34), dp(34)) as ViewGroup.LayoutParams)
         rootPill.addView(controlsBox)
+
+        MediaListener.onUpdate = {
+            mainHandler.post { render() }
+        }
+        render()
     }
 
     private fun createMediaBtn(symbol: String, action: () -> Unit): TextView {
@@ -111,44 +112,29 @@ class DynamicIslandController(private val ctx: Context) {
         }
     }
 
-    fun refresh() {
-        try {
-            val mgr = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-            val comp = ComponentName(ctx, MediaListener::class.java)
-            val sessions = mgr.getActiveSessions(comp)
-            activeController = if (sessions.isNotEmpty()) sessions[0] else null
-            val meta = activeController?.metadata
-            val song = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
-            val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-
-            if (!song.isNullOrEmpty()) {
-                titleView.text = song
-                titleView.maxWidth = dp(240)
-                artistView.text = if (!artist.isNullOrEmpty()) artist else "Reproduciendo"
-                artistView.maxWidth = dp(240)
-                artistView.visibility = View.VISIBLE
-                controlsBox.visibility = View.VISIBLE
-                val playing = activeController?.playbackState?.state == PlaybackState.STATE_PLAYING
-                playPauseBtn.text = if (playing) "⏸" else "▶"
-                if (!isExpanded) {
-                    isExpanded = true
-                    rootPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
-                }
-            } else {
-                collapse()
+    fun render() {
+        val song = MediaListener.currentSong
+        val artist = MediaListener.currentArtist
+        if (!song.isNullOrEmpty()) {
+            titleView.text = song
+            titleView.maxWidth = dp(240)
+            artistView.text = if (!artist.isNullOrEmpty()) artist else "Reproduciendo"
+            artistView.maxWidth = dp(240)
+            artistView.visibility = View.VISIBLE
+            controlsBox.visibility = View.VISIBLE
+            playPauseBtn.text = if (MediaListener.isPlaying) "⏸" else "▶"
+            if (!isExpanded) {
+                isExpanded = true
+                rootPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
             }
-        } catch (_: Exception) {
-            collapse()
-        }
-    }
-
-    private fun collapse() {
-        titleView.text = "Glass TV"
-        artistView.visibility = View.GONE
-        controlsBox.visibility = View.GONE
-        if (isExpanded) {
-            isExpanded = false
-            rootPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+        } else {
+            titleView.text = "Glass TV"
+            artistView.visibility = View.GONE
+            controlsBox.visibility = View.GONE
+            if (isExpanded) {
+                isExpanded = false
+                rootPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+            }
         }
     }
 }

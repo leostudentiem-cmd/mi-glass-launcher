@@ -1,272 +1,459 @@
 package com.mi.glasslauncher
 
-import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.util.Base64
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.KeyEvent
-import android.webkit.JavascriptInterface
-import android.webkit.WebSettings
-import android.webkit.WebView
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var webView: WebView
+    data class AppItem(val name: String, val pkg: String, val icon: Drawable, val score: Int)
 
-    @SuppressLint("SetJavaScriptEnabled")
+    private lateinit var rootFrame: FrameLayout
+    private lateinit var clockContainer: LinearLayout
+    private lateinit var bottomZone: LinearLayout
+    private lateinit var dockLabel: TextView
+    private lateinit var drawerOverlay: LinearLayout
+    private lateinit var timeText: TextView
+    private lateinit var dateText: TextView
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var isIdle = false
+    private val idleRunnable = Runnable { enterIdleMode() }
+
+    private val clockRunnable = object : Runnable {
+        override fun run() {
+            updateClock()
+            handler.postDelayed(this, 10000)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            setBackgroundColor(0xFF0D101B.toInt())
-            isFocusable = true
-            isFocusableInTouchMode = true
-            addJavascriptInterface(TvBridge(), "AndroidTV")
+        val apps = loadInstalledApps()
+
+        rootFrame = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#0D101B"))
         }
 
-        setContentView(webView)
-        webView.requestFocus()
-        webView.loadDataWithBaseURL("file:///android_asset/", buildFullHtml(), "text/html", "UTF-8", null)
-    }
+        val bgImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            try {
+                val stream = assets.open("bg.jpg")
+                setImageDrawable(Drawable.createFromStream(stream, null))
+            } catch (_: Exception) {}
+        }
+        rootFrame.addView(bgImage, FrameLayout.LayoutParams(-1, -1))
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            val key = when (event.keyCode) {
-                KeyEvent.KEYCODE_DPAD_LEFT -> "ArrowLeft"
-                KeyEvent.KEYCODE_DPAD_RIGHT -> "ArrowRight"
-                KeyEvent.KEYCODE_DPAD_UP -> "ArrowUp"
-                KeyEvent.KEYCODE_DPAD_DOWN -> "ArrowDown"
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> "Enter"
-                KeyEvent.KEYCODE_BACK -> "Back"
-                else -> null
+        val scrim = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#44121830"), Color.parseColor("#220A0E1A"), Color.parseColor("#DD080B14"))
+            )
+        }
+        rootFrame.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+
+        val mainLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(44), dp(28), dp(44), dp(22))
+        }
+        rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
+
+        clockContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+
+        val weatherText = TextView(this).apply {
+            text = "18 C"
+            setTextColor(Color.parseColor("#EEFFFFFF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+        }
+
+        dateText = TextView(this).apply {
+            setTextColor(Color.parseColor("#F0FFFFFF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            gravity = Gravity.CENTER
+        }
+
+        timeText = TextView(this).apply {
+            setTextColor(Color.parseColor("#99FFFFFF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 96f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, -dp(12), 0, 0)
+        }
+
+        clockContainer.addView(weatherText)
+        clockContainer.addView(dateText)
+        clockContainer.addView(timeText)
+        mainLayout.addView(clockContainer, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        bottomZone = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        val rowTitle = TextView(this).apply {
+            text = "Accesos rapidos"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(6), 0, 0, dp(10))
+        }
+        bottomZone.addView(rowTitle)
+
+        val rowLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val rowApps = if (apps.size > 6) apps.drop(6).take(4) else apps.take(4)
+        for (i in rowApps.indices) {
+            val app = rowApps[i]
+            val card = createBannerCard(app)
+            val lp = LinearLayout.LayoutParams(0, dp(74), 1f).apply {
+                if (i < rowApps.size - 1) rightMargin = dp(14)
             }
-            if (key != null) {
-                webView.evaluateJavascript("if(typeof handleTvKey==='function') handleTvKey('$key');", null)
-                return true
+            rowLayout.addView(card, lp)
+        }
+        bottomZone.addView(rowLayout, LinearLayout.LayoutParams(-1, -2))
+
+        dockLabel = TextView(this).apply {
+            text = ""
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        bottomZone.addView(dockLabel)
+
+        val dockWrapper = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+        }
+        val dockContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = createGlassBg(dp(24).toFloat(), "#38FFFFFF", "#55FFFFFF", 2)
+        }
+
+        var firstDockView: View? = null
+        val dockApps = apps.take(6)
+        for (i in dockApps.indices) {
+            val app = dockApps[i]
+            val item = createDockIcon(app.icon, app.name) { launchApp(app.pkg) }
+            if (i == 0) firstDockView = item
+            val lp = LinearLayout.LayoutParams(dp(52), dp(52)).apply {
+                if (i < dockApps.size - 1) rightMargin = dp(10)
             }
-        }
-        return super.dispatchKeyEvent(event)
-    }
-
-    inner class TvBridge {
-        @JavascriptInterface
-        fun launchApp(pkg: String) {
-            val intent = packageManager.getLeanbackLaunchIntentForPackage(pkg)
-                ?: packageManager.getLaunchIntentForPackage(pkg)
-            if (intent != null) startActivity(intent)
+            dockContainer.addView(item, lp)
         }
 
-        @JavascriptInterface
-        fun openSettings() {
+        val divider = View(this).apply {
+            setBackgroundColor(Color.parseColor("#55FFFFFF"))
+        }
+        dockContainer.addView(divider, LinearLayout.LayoutParams(dp(1), dp(32)).apply {
+            leftMargin = dp(10)
+            rightMargin = dp(10)
+        })
+
+        val allAppsBtn = createDockTextBtn("APPS", "Todas las aplicaciones") {
+            drawerOverlay.visibility = View.VISIBLE
+            drawerOverlay.requestFocus()
+        }
+        dockContainer.addView(allAppsBtn, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
+            rightMargin = dp(10)
+        })
+
+        val settingsBtn = createDockTextBtn("...", "Ajustes del TV") {
             startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
         }
+        dockContainer.addView(settingsBtn, LinearLayout.LayoutParams(dp(52), dp(52)))
+
+        dockWrapper.addView(dockContainer)
+        bottomZone.addView(dockWrapper)
+        mainLayout.addView(bottomZone)
+
+        drawerOverlay = createAppDrawer(apps)
+        rootFrame.addView(drawerOverlay, FrameLayout.LayoutParams(-1, -1))
+
+        setContentView(rootFrame)
+        updateClock()
+        handler.post(clockRunnable)
+        resetIdleTimer()
+        firstDockView?.requestFocus()
     }
 
-    private fun buildFullHtml(): String {
-        val pm = packageManager
-        val seen = mutableSetOf<String>()
-        val hidden = listOf("settings", "ajustes", "configuracion", "consola", "shell", "glass tv")
-        val priority = listOf("disney", "youtube", "max", "hbo", "prime", "netflix", "spotify", "magis", "stremio", "plex")
+    private fun createBannerCard(app: AppItem): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(14), 0)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(16).toFloat(), "#2EFFFFFF", "#44FFFFFF", 2)
+        }
 
-        data class AppInfo(val name: String, val pkg: String, val icon: String, val score: Int)
-        val apps = mutableListOf<AppInfo>()
+        val iconView = ImageView(this).apply { setImageDrawable(app.icon) }
+        card.addView(iconView, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(12) })
 
-        val intents = listOf(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        )
+        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val sub = TextView(this).apply {
+            text = "APP"
+            setTextColor(Color.parseColor("#B3FFFFFF"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val title = TextView(this).apply {
+            text = app.name
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        textCol.addView(sub)
+        textCol.addView(title)
+        card.addView(textCol)
 
-        for (intent in intents) {
-            for (info in pm.queryIntentActivities(intent, 0)) {
-                val pkg = info.activityInfo.packageName
-                if (pkg == packageName || seen.contains(pkg)) continue
-                seen.add(pkg)
-                val name = info.loadLabel(pm).toString()
-                val low = "$name $pkg".lowercase()
-                if (hidden.any { low.contains(it) }) continue
-                val idx = priority.indexOfFirst { low.contains(it) }
-                apps.add(AppInfo(name, pkg, drawableToBase64(info.loadIcon(pm)), if (idx == -1) 999 else idx))
+        card.setOnFocusChangeListener { v, hasFocus ->
+            resetIdleTimer()
+            if (hasFocus) {
+                dockLabel.text = ""
+                v.scaleX = 1.05f
+                v.scaleY = 1.05f
+                v.background = createGlassBg(dp(16).toFloat(), "#58FFFFFF", "#FFFFFFFF", 3)
+            } else {
+                v.scaleX = 1.0f
+                v.scaleY = 1.0f
+                v.background = createGlassBg(dp(16).toFloat(), "#2EFFFFFF", "#44FFFFFF", 2)
             }
         }
-        apps.sortBy { it.score }
+        card.setOnClickListener { launchApp(app.pkg) }
+        return card
+    }
 
-        val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        val dateStr = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(Date())
-
-        val dockHtml = StringBuilder()
-        apps.take(6).forEach {
-            dockHtml.append("""<div class="dock-item" data-pkg="${it.pkg}" data-name="${it.name}"><img src="${it.icon}"></div>""")
+    private fun createDockIcon(drawable: Drawable, label: String, onClick: () -> Unit): View {
+        val box = FrameLayout(this).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(14).toFloat(), "#22FFFFFF", "#38FFFFFF", 1)
         }
-        dockHtml.append("""<div class="dock-divider"></div>""")
-        dockHtml.append("""<div class="dock-item" data-action="drawer" data-name="Todas las aplicaciones"><span class="dock-sys-icon">APPS</span></div>""")
-        dockHtml.append("""<div class="dock-item" data-action="settings" data-name="Ajustes del TV"><span class="dock-sys-icon">...</span></div>""")
+        val img = ImageView(this).apply { setImageDrawable(drawable) }
+        val lp = FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER)
+        box.addView(img, lp)
 
-        val rowApps = if (apps.size > 6) apps.drop(6).take(4) else apps.take(4)
-        val rowHtml = StringBuilder()
-        rowApps.forEach {
-            rowHtml.append("""<div class="banner-card" data-pkg="${it.pkg}"><img src="${it.icon}"><div class="banner-info"><span class="banner-sub">App</span><span class="banner-name">${it.name}</span></div></div>""")
-        }
-
-        val drawerHtml = StringBuilder()
-        apps.forEach {
-            drawerHtml.append("""<div class="drawer-card" data-pkg="${it.pkg}"><img src="${it.icon}"><span>${it.name}</span></div>""")
-        }
-
-        val closeTags = "</" + "script></" + "body></" + "html>"
-
-        return """
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-        <meta charset="UTF-8">
-        <style>
-          * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-          body {
-            background: linear-gradient(180deg, rgba(18,24,48,0.30) 0%, rgba(10,14,26,0.22) 55%, rgba(8,11,20,0.88) 100%), url('bg.jpg') center/cover no-repeat, #0d101b;
-            color: #fff; font-family: sans-serif; height: 100vh; overflow: hidden;
-            display: flex; flex-direction: column; justify-content: space-between; padding: 34px 48px 26px 48px;
-          }
-          .hero-clock { display: flex; flex-direction: column; align-items: center; margin-top: 8px; transition: transform 0.6s ease; }
-          body.idle .hero-clock { transform: translateY(130px) scale(1.12); }
-          .weather { font-size: 16px; color: rgba(255,255,255,0.92); margin-bottom: 4px; }
-          .date { font-size: 18px; color: rgba(255,255,255,0.94); text-transform: capitalize; margin-bottom: -12px; }
-          .big-time { font-size: 118px; font-weight: 700; letter-spacing: -3px; line-height: 1; color: rgba(255,255,255,0.56); }
-          .bottom-zone { display: flex; flex-direction: column; gap: 14px; transition: opacity 0.6s ease; }
-          body.idle .bottom-zone { opacity: 0; pointer-events: none; }
-          .row-title { font-size: 14px; font-weight: 600; padding-left: 6px; }
-          .cards-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-          .banner-card {
-            height: 82px; border-radius: 18px; background: rgba(255,255,255,0.16);
-            border: 1px solid rgba(255,255,255,0.28); border-top: 1.5px solid rgba(255,255,255,0.55);
-            display: flex; align-items: center; gap: 14px; padding: 0 16px;
-          }
-          .banner-card.focused { transform: scale(1.05); background: rgba(255,255,255,0.36); border: 2px solid #fff; }
-          .banner-card img { width: 48px; height: 48px; border-radius: 12px; }
-          .banner-info { display: flex; flex-direction: column; overflow: hidden; }
-          .banner-sub { font-size: 10px; font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,0.72); }
-          .banner-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          .dock-container { display: flex; flex-direction: column; align-items: center; }
-          .dock-active-name { font-size: 13px; font-weight: 600; height: 18px; margin-bottom: 6px; }
-          .dock {
-            display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 26px;
-            background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); border-top: 1.5px solid rgba(255,255,255,0.6);
-          }
-          .dock-item {
-            width: 56px; height: 56px; border-radius: 15px; background: rgba(255,255,255,0.12);
-            border: 1px solid rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center;
-          }
-          .dock-item.focused { transform: scale(1.16) translateY(-5px); background: rgba(255,255,255,0.40); border: 2px solid #fff; }
-          .dock-item img { width: 42px; height: 42px; border-radius: 10px; }
-          .dock-divider { width: 1px; height: 34px; background: rgba(255,255,255,0.28); }
-          .dock-sys-icon { font-size: 15px; font-weight: bold; }
-          .drawer {
-            position: fixed; inset: 30px 48px; border-radius: 28px; background: rgba(14,18,30,0.95);
-            border: 1px solid rgba(255,255,255,0.25); padding: 28px 36px; display: none; flex-direction: column; z-index: 50;
-          }
-          .drawer.open { display: flex; }
-          .drawer-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 18px; font-weight: 600; }
-          .drawer-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; overflow-y: auto; padding: 6px; }
-          .drawer-card {
-            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
-            border-radius: 18px; padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px;
-          }
-          .drawer-card.focused { transform: scale(1.06); background: rgba(255,255,255,0.28); border: 2px solid #fff; }
-          .drawer-card img { width: 50px; height: 50px; border-radius: 12px; }
-          .drawer-card span { font-size: 12px; text-align: center; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        </style>
-Usa el código con precaución.
-18 C
-$dateStr
-$timeStr
-
-
-Accesos rapidos
-$rowHtml
-
-
-$dockHtml
-
-
-
-Todas las aplicacionesPresiona ATRAS o ARRIBA para cerrar
-$drawerHtml
-
-
-var focusArea = 'dock', rowIndex = 0, dockIndex = 0, drawerIndex = 0, idleTimer = null;
-function resetIdle() {
-document.body.classList.remove('idle');
-clearTimeout(idleTimer);
-idleTimer = setTimeout(function() { document.body.classList.add('idle'); }, 120000);
+        box.setOnFocusChangeListener { v, hasFocus ->
+            resetIdleTimer()
+            if (hasFocus) {
+                dockLabel.text = label
+                v.scaleX = 1.15f
+                v.scaleY = 1.15f
+v.translationY = -dp(4).toFloat()
+v.background = createGlassBg(dp(14).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
+} else {
+v.scaleX = 1.0f
+v.scaleY = 1.0f
+v.translationY = 0f
+v.background = createGlassBg(dp(14).toFloat(), "#22FFFFFF", "#38FFFFFF", 1)
 }
-function renderFocus() {
-var prev = document.querySelectorAll('.focused');
-for (var i = 0; i < prev.length; i++) prev[i].classList.remove('focused');
-var r = document.querySelectorAll('.banner-card');
-var d = document.querySelectorAll('.dock-item');
-var g = document.querySelectorAll('.drawer-card');
-var lbl = document.getElementById('dockLabel');
-lbl.textContent = '';
-if (focusArea === 'dock' && d[dockIndex]) { d[dockIndex].classList.add('focused'); lbl.textContent = d[dockIndex].getAttribute('data-name') || ''; }
-else if (focusArea === 'row' && r[rowIndex]) { r[rowIndex].classList.add('focused'); }
-else if (focusArea === 'drawer' && g[drawerIndex]) { g[drawerIndex].classList.add('focused'); g[drawerIndex].scrollIntoView({block:'nearest'}); }
 }
-function handleTvKey(key) {
-var wasIdle = document.body.classList.contains('idle');
-resetIdle();
-if (wasIdle) return;
-var r = document.querySelectorAll('.banner-card');
-var d = document.querySelectorAll('.dock-item');
-var g = document.querySelectorAll('.drawer-card');
-if (focusArea === 'dock') {
-if (key === 'ArrowRight' && dockIndex < d.length - 1) dockIndex++;
-if (key === 'ArrowLeft' && dockIndex > 0) dockIndex--;
-if (key === 'ArrowUp' && r.length > 0) focusArea = 'row';
-if (key === 'Enter' && d[dockIndex]) {
-var act = d[dockIndex].getAttribute('data-action');
-if (act === 'settings') AndroidTV.openSettings();
-else if (act === 'drawer') { document.getElementById('drawer').classList.add('open'); focusArea = 'drawer'; drawerIndex = 0; }
-else if (d[dockIndex].getAttribute('data-pkg')) AndroidTV.launchApp(d[dockIndex].getAttribute('data-pkg'));
+box.setOnClickListener { onClick() }
+return box
 }
-} else if (focusArea === 'row') {
-if (key === 'ArrowRight' && rowIndex < r.length - 1) rowIndex++;
-if (key === 'ArrowLeft' && rowIndex > 0) rowIndex--;
-if (key === 'ArrowDown') focusArea = 'dock';
-if (key === 'Enter' && r[rowIndex]) AndroidTV.launchApp(r[rowIndex].getAttribute('data-pkg'));
-} else if (focusArea === 'drawer') {
-if (key === 'ArrowRight' && drawerIndex < g.length - 1) drawerIndex++;
-if (key === 'ArrowLeft' && drawerIndex > 0) drawerIndex--;
-if (key === 'ArrowDown' && drawerIndex + 6 < g.length) drawerIndex += 6;
-if (key === 'Back') { document.getElementById('drawer').classList.remove('open'); focusArea = 'dock'; }
-if (key === 'ArrowUp') { if (drawerIndex >= 6) drawerIndex -= 6; else { document.getElementById('drawer').classList.remove('open'); focusArea = 'dock'; } }
-if (key === 'Enter' && g[drawerIndex]) AndroidTV.launchApp(g[drawerIndex].getAttribute('data-pkg'));
+private fun createDockTextBtn(symbol: String, label: String, onClick: () -> Unit): View {
+val box = FrameLayout(this).apply {
+isFocusable = true
+isFocusableInTouchMode = true
+background = createGlassBg(dp(14).toFloat(), "#22FFFFFF", "#38FFFFFF", 1)
 }
-renderFocus();
+val tv = TextView(this).apply {
+text = symbol
+setTextColor(Color.WHITE)
+setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+typeface = Typeface.DEFAULT_BOLD
+gravity = Gravity.CENTER
 }
-renderFocus();
-resetIdle();
-$closeTags
-""".trimIndent()
+box.addView(tv, FrameLayout.LayoutParams(-1, -1))
+box.setOnFocusChangeListener { v, hasFocus ->
+resetIdleTimer()
+if (hasFocus) {
+dockLabel.text = label
+v.scaleX = 1.15f
+v.scaleY = 1.15f
+v.translationY = -dp(4).toFloat()
+v.background = createGlassBg(dp(14).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
+} else {
+v.scaleX = 1.0f
+v.scaleY = 1.0f
+v.translationY = 0f
+v.background = createGlassBg(dp(14).toFloat(), "#22FFFFFF", "#38FFFFFF", 1)
 }
-private fun drawableToBase64(drawable: Drawable): String {
-val size = 84
-val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-val canvas = Canvas(bitmap)
-drawable.setBounds(0, 0, canvas.width, canvas.height)
-drawable.draw(canvas)
-val stream = ByteArrayOutputStream()
-bitmap.compress(Bitmap.CompressFormat.PNG, 80, stream)
-return "data:image/png;base64," + Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+}
+box.setOnClickListener { onClick() }
+return box
+}
+private fun createAppDrawer(apps: List): LinearLayout {
+val container = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+visibility = View.GONE
+setBackgroundColor(Color.parseColor("#EE0E121E"))
+setPadding(dp(44), dp(30), dp(44), dp(30))
+}
+val header = TextView(this).apply {
+text = "Todas las aplicaciones  (Presiona ATRAS para volver)"
+setTextColor(Color.WHITE)
+setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+typeface = Typeface.DEFAULT_BOLD
+setPadding(0, 0, 0, dp(18))
+}
+container.addView(header)
+val scroll = ScrollView(this)
+val grid = GridLayout(this).apply {
+columnCount = 6
+}
+for (app in apps) {
+val item = LinearLayout(this).apply {
+orientation = LinearLayout.VERTICAL
+gravity = Gravity.CENTER
+setPadding(dp(8), dp(12), dp(8), dp(12))
+isFocusable = true
+isFocusableInTouchMode = true
+background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+}
+val icon = ImageView(this).apply { setImageDrawable(app.icon) }
+val name = TextView(this).apply {
+text = app.name
+setTextColor(Color.WHITE)
+setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+gravity = Gravity.CENTER
+maxLines = 1
+ellipsize = TextUtils.TruncateAt.END
+setPadding(0, dp(6), 0, 0)
+}
+item.addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)))
+item.addView(name, LinearLayout.LayoutParams(-1, -2))
+item.setOnFocusChangeListener { v, hasFocus ->
+if (hasFocus) {
+v.scaleX = 1.06f
+v.scaleY = 1.06f
+v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
+} else {
+v.scaleX = 1.0f
+v.scaleY = 1.0f
+v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+}
+}
+item.setOnClickListener { launchApp(app.pkg) }
+val glp = GridLayout.LayoutParams().apply {
+width = dp(132)
+setMargins(dp(6), dp(6), dp(6), dp(6))
+}
+grid.addView(item, glp)
+}
+scroll.addView(grid)
+container.addView(scroll)
+return container
+}
+private fun createGlassBg(radius: Float, fillHex: String, strokeHex: String, strokeDp: Int): GradientDrawable {
+return GradientDrawable().apply {
+shape = GradientDrawable.RECTANGLE
+cornerRadius = radius
+setColor(Color.parseColor(fillHex))
+setStroke(dp(strokeDp), Color.parseColor(strokeHex))
+}
+}
+private fun loadInstalledApps(): List {
+val pm = packageManager
+val seen = mutableSetOf()
+val hidden = listOf("settings", "ajustes", "configuracion", "consola", "shell", "glass tv")
+val priority = listOf("disney", "youtube", "max", "hbo", "prime", "netflix", "spotify", "magis", "stremio", "plex")
+val list = mutableListOf()
+val intents = listOf(
+Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
+Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+)
+for (intent in intents) {
+for (info in pm.queryIntentActivities(intent, 0)) {
+val pkg = info.activityInfo.packageName
+if (pkg == packageName || seen.contains(pkg)) continue
+seen.add(pkg)
+val name = info.loadLabel(pm).toString()
+val low = "$name $pkg".lowercase()
+if (hidden.any { low.contains(it) }) continue
+val idx = priority.indexOfFirst { low.contains(it) }
+list.add(AppItem(name, pkg, info.loadIcon(pm), if (idx == -1) 999 else idx))
+}
+}
+list.sortBy { it.score }
+return list
+}
+private fun launchApp(pkg: String) {
+val intent = packageManager.getLeanbackLaunchIntentForPackage(pkg)
+?: packageManager.getLaunchIntentForPackage(pkg)
+if (intent != null) startActivity(intent)
+}
+private fun updateClock() {
+val now = Date()
+timeText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+dateText.text = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(now)
+.replaceFirstChar { it.uppercase() }
+}
+private fun resetIdleTimer() {
+if (isIdle) {
+isIdle = false
+bottomZone.animate().alpha(1f).setDuration(400).start()
+clockContainer.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(400).start()
+}
+handler.removeCallbacks(idleRunnable)
+handler.postDelayed(idleRunnable, 120000)
+}
+private fun enterIdleMode() {
+if (drawerOverlay.visibility == View.VISIBLE) return
+isIdle = true
+bottomZone.animate().alpha(0f).setDuration(600).start()
+clockContainer.animate().translationY(dp(110).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(600).start()
+}
+override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+if (event.action == KeyEvent.ACTION_DOWN) {
+if (isIdle) {
+resetIdleTimer()
+return true
+}
+resetIdleTimer()
+if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+if (drawerOverlay.visibility == View.VISIBLE) {
+drawerOverlay.visibility = View.GONE
+return true
+}
+return true
+}
+}
+return super.dispatchKeyEvent(event)
+}
+private fun dp(value: Int): Int {
+return TypedValue.applyDimension(
+TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics
+).toInt()
 }
 }

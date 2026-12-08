@@ -128,9 +128,10 @@ class MainActivity : Activity() {
     private var currentBgIndex = 0
     private var reorderingPkg: String? = null
     private val totalBgs = 4
-      private val navTone by lazy {
-        try { android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 65) } catch (_: Exception) { null }
-    }
+    private val navTone by lazy {
+    try { android.media.ToneGenerator(AudioManager.STREAM_SYSTEM, 75) } catch (_: Exception) { null }
+}
+
     private val handler = Handler(Looper.getMainLooper())
     private var isIdle = false
     private val idleRunnable = Runnable { enterIdleMode() }
@@ -789,7 +790,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         val state = MediaListener.activeController?.playbackState?.state
         val hasSession = MediaListener.activeController != null && 
             (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_BUFFERING)
-        val isActive = am.isMusicActive || hasSession
+        val isActive = hasSession
         val song = MediaListener.currentSong
         val artist = MediaListener.currentArtist
 

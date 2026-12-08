@@ -198,10 +198,11 @@ class MainActivity : Activity() {
         })
         mainLayout.addView(topBar, LinearLayout.LayoutParams(-1, -2))
 
-        clockContainer = LinearLayout(this).apply {
+               clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dp(2), 0, 0)
+
         }
 
         weatherText = TextView(this).apply {
@@ -222,7 +223,7 @@ class MainActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 108f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, -dp(12), 0, 0)
+            setPadding(0, -dp(16), 0, 0)
         }
 
         clockContainer.addView(weatherText)

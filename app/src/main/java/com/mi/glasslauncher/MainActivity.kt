@@ -24,7 +24,64 @@ import android.app.Activity
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.content.ComponentName
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.service.notification.NotificationListenerService
 
+class MediaListener : NotificationListenerService() {
+    companion object {
+        var currentSong: String? = null
+        var currentArtist: String? = null
+        var activeController: MediaController? = null
+        var onUpdate: (() -> Unit)? = null
+    }
+    private var mgr: MediaSessionManager? = null
+    private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        bindController(controllers?.firstOrNull())
+    }
+    private val mediaCallback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            currentSong = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            currentArtist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            onUpdate?.invoke()
+        }
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            onUpdate?.invoke()
+        }
+    }
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        try {
+            mgr = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val comp = ComponentName(this, MediaListener::class.java)
+            mgr?.addOnActiveSessionsChangedListener(sessionListener, comp)
+            bindController(mgr?.getActiveSessions(comp)?.firstOrNull())
+        } catch (_: Exception) {}
+    }
+    private fun bindController(controller: MediaController?) {
+        try { activeController?.unregisterCallback(mediaCallback) } catch (_: Exception) {}
+        activeController = controller
+        if (controller != null) {
+            controller.registerCallback(mediaCallback)
+            currentSong = controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            currentArtist = controller.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+        } else {
+            currentSong = null
+            currentArtist = null
+        }
+        onUpdate?.invoke()
+    }
+    override fun onDestroy() {
+        try {
+            mgr?.removeOnActiveSessionsChangedListener(sessionListener)
+            activeController?.unregisterCallback(mediaCallback)
+        } catch (_: Exception) {}
+        super.onDestroy()
+    }
+}
 class MainActivity : Activity() {
 
     private lateinit var rootFrame: FrameLayout
@@ -458,10 +515,19 @@ return super.dispatchKeyEvent(event)
         handler.postDelayed({ renderIsland() }, 300)
     }
 
-    private fun renderIsland() {
-        val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        if (am.isMusicActive) {
-            islandTitle.text = "Música activa"
+     private fun renderIsland() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val song = MediaListener.currentSong
+        val artist = MediaListener.currentArtist
+        if (am.isMusicActive || !song.isNullOrEmpty()) {
+            islandTitle.text = if (!song.isNullOrEmpty()) song else "Música activa"
+            islandTitle.maxLines = 1
+            islandTitle.ellipsize = TextUtils.TruncateAt.END
+            islandTitle.maxWidth = dp(240)
+            islandSubtitle.text = if (!artist.isNullOrEmpty()) artist else "En reproducción"
+            islandSubtitle.maxLines = 1
+            islandSubtitle.ellipsize = TextUtils.TruncateAt.END
+            islandSubtitle.maxWidth = dp(240)
             islandSubtitle.visibility = View.VISIBLE
             islandControls.visibility = View.VISIBLE
             if (!islandExpanded) {

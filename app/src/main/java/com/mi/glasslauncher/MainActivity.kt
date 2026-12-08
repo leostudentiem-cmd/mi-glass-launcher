@@ -666,9 +666,11 @@ private fun getSavedDockPkgs(): MutableList<String> {
         }
     }
 
-        private fun applyWallpaper(index: Int) {
+            private fun applyWallpaper(index: Int) {
         val safeIdx = index % totalBgs
-        clockContainer.animate().translationX(if (safeIdx == 1) -dp(55).toFloat() else 0f).setDuration(250).start()
+        if (::clockContainer.isInitialized) {
+            clockContainer.animate().translationX(if (safeIdx == 1) -dp(55).toFloat() else 0f).setDuration(250).start()
+        }
         try {
             bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$safeIdx.jpg"), null))
             fgImage.setImageDrawable(Drawable.createFromStream(assets.open("fg$safeIdx.png"), null))

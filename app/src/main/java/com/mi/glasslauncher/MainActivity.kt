@@ -119,6 +119,7 @@ class MainActivity : Activity() {
     private var islandExpanded = false
 
     private var currentBgIndex = 0
+    private var reorderingPkg: String? = null
     private val totalBgs = 4
     private val handler = Handler(Looper.getMainLooper())
     private var isIdle = false

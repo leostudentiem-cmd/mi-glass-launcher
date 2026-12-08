@@ -120,6 +120,7 @@ class MainActivity : Activity() {
 
     private lateinit var islandPill: LinearLayout
     private lateinit var islandTitle: TextView
+    private lateinit var islandDot: TextView
     private lateinit var islandSubtitle: TextView
     private lateinit var islandControls: LinearLayout
     private var islandExpanded = false
@@ -513,40 +514,45 @@ private fun getSavedDockPkgs(): MutableList<String> {
      }.start()
  }
 
-      private fun buildDynamicIsland(): LinearLayout {
-        val pill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(10))
-            clipChildren = false
-            clipToPadding = false
-            background = createGlassBg(dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
-        }
-        val dot = TextView(this).apply {
-            text = "♫"
-            setTextColor(Color.parseColor("#30D158"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, dp(10), 0)
-        }
-        pill.addView(dot)
+       private fun buildDynamicIsland(): LinearLayout {
+     val pill = LinearLayout(this).apply {
+         orientation = LinearLayout.HORIZONTAL
+         gravity = Gravity.CENTER_VERTICAL
+         minimumWidth = dp(110)
+         minimumHeight = dp(32)
+         setPadding(dp(18), dp(8), dp(18), dp(8))
+         clipChildren = false
+         clipToPadding = false
+         background = createGlassBg(dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
+     }
+     islandDot = TextView(this).apply {
+         text = "♫"
+         setTextColor(Color.parseColor("#30D158"))
+         setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+         typeface = Typeface.DEFAULT_BOLD
+         setPadding(0, 0, dp(10), 0)
+         visibility = View.GONE
+     }
+     pill.addView(islandDot)
 
-        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        islandTitle = TextView(this).apply {
-            text = "Glass TV"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.DEFAULT_BOLD
-        }
-        islandSubtitle = TextView(this).apply {
-            text = "En reproducción"
-            setTextColor(Color.parseColor("#99FFFFFF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            visibility = View.GONE
-        }
-        textCol.addView(islandTitle)
-        textCol.addView(islandSubtitle)
-        pill.addView(textCol, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(10) })
+     val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+     islandTitle = TextView(this).apply {
+         text = ""
+         setTextColor(Color.WHITE)
+         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+         typeface = Typeface.DEFAULT_BOLD
+         visibility = View.GONE
+     }
+     islandSubtitle = TextView(this).apply {
+         text = ""
+         setTextColor(Color.parseColor("#99FFFFFF"))
+         setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+         visibility = View.GONE
+     }
+     textCol.addView(islandTitle)
+     textCol.addView(islandSubtitle)
+     pill.addView(textCol)
+
 
         islandControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -562,7 +568,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         islandControls.addView(prevBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) })
         islandControls.addView(playBtn, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(6) })
         islandControls.addView(nextBtn, LinearLayout.LayoutParams(dp(34), dp(34)))
-        pill.addView(islandControls)
+         pill.addView(islandControls, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(10) })
         return pill
     }
 
@@ -599,34 +605,38 @@ private fun getSavedDockPkgs(): MutableList<String> {
     }
 
     private fun renderIsland() {
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val song = MediaListener.currentSong
-        val artist = MediaListener.currentArtist
-        if (am.isMusicActive || !song.isNullOrEmpty()) {
-            islandTitle.text = if (!song.isNullOrEmpty()) song else "Música activa"
-            islandTitle.maxLines = 1
-            islandTitle.ellipsize = TextUtils.TruncateAt.END
-            islandTitle.maxWidth = dp(240)
-            islandSubtitle.text = if (!artist.isNullOrEmpty()) artist else "En reproducción"
-            islandSubtitle.maxLines = 1
-            islandSubtitle.ellipsize = TextUtils.TruncateAt.END
-            islandSubtitle.maxWidth = dp(240)
-            islandSubtitle.visibility = View.VISIBLE
-            islandControls.visibility = View.VISIBLE
-            if (!islandExpanded) {
-                islandExpanded = true
-                islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
-            }
-        } else {
-            islandTitle.text = "Glass TV"
-            islandSubtitle.visibility = View.GONE
-            islandControls.visibility = View.GONE
-            if (islandExpanded) {
-                islandExpanded = false
-                islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
-            }
-        }
-    }
+     val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+     val song = MediaListener.currentSong
+     val artist = MediaListener.currentArtist
+     if (am.isMusicActive || !song.isNullOrEmpty()) {
+         islandDot.visibility = View.VISIBLE
+         islandTitle.visibility = View.VISIBLE
+         islandTitle.text = if (!song.isNullOrEmpty()) song else "Música activa"
+         islandTitle.maxLines = 1
+         islandTitle.ellipsize = TextUtils.TruncateAt.END
+         islandTitle.maxWidth = dp(240)
+         islandSubtitle.text = if (!artist.isNullOrEmpty()) artist else "En reproducción"
+         islandSubtitle.maxLines = 1
+         islandSubtitle.ellipsize = TextUtils.TruncateAt.END
+         islandSubtitle.maxWidth = dp(240)
+         islandSubtitle.visibility = View.VISIBLE
+         islandControls.visibility = View.VISIBLE
+         if (!islandExpanded) {
+             islandExpanded = true
+             islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
+         }
+     } else {
+         islandDot.visibility = View.GONE
+         islandTitle.visibility = View.GONE
+         islandSubtitle.visibility = View.GONE
+         islandControls.visibility = View.GONE
+         if (islandExpanded) {
+             islandExpanded = false
+             islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+         }
+     }
+ }
+
 
     private fun applyWallpaper(index: Int) {
         try {

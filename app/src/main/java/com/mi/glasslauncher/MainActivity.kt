@@ -281,6 +281,25 @@ class MainActivity : Activity() {
         handler.post(clockRunnable)
         handler.post(weatherRunnable)
         resetIdleTimer()
+        bgImage.scaleX = 1.12f
+        bgImage.scaleY = 1.12f
+        bgImage.alpha = 0f
+        fgImage.scaleX = 1.12f
+        fgImage.scaleY = 1.12f
+        fgImage.alpha = 0f
+        clockContainer.alpha = 0f
+        clockContainer.translationY = -dp(24).toFloat()
+        bottomZone.alpha = 0f
+        bottomZone.translationY = dp(35).toFloat()
+        islandPill.alpha = 0f
+        islandPill.translationY = -dp(20).toFloat()
+
+        bgImage.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(650).start()
+        fgImage.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(650).start()
+        clockContainer.animate().alpha(1f).translationY(0f).setStartDelay(120).setDuration(500).start()
+        islandPill.animate().alpha(1f).translationY(0f).setStartDelay(180).setDuration(450).start()
+        bottomZone.animate().alpha(1f).translationY(0f).setStartDelay(220).setDuration(500).start()
+
 }
         override fun onResume() {
         super.onResume()
@@ -1105,6 +1124,16 @@ statusPill.animate().alpha(0f).setDuration(600).start()
 }
 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 if (event.action == KeyEvent.ACTION_DOWN) {
+    if (event.keyCode in listOf(
+                    KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_DPAD_DOWN
+                )
+            ) {
+                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                am.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.7f)
+            }
 if (reorderingPkg != null) {
 when (event.keyCode) {
 KeyEvent.KEYCODE_DPAD_LEFT -> {

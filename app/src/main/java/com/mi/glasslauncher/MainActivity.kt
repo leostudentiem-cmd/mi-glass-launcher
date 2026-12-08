@@ -783,7 +783,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         }
         return box
     }
-
+}
 
     private fun createDockTextBtn(symbol: String, label: String, onClick: () -> Unit): View {
         val box = FrameLayout(this).apply {

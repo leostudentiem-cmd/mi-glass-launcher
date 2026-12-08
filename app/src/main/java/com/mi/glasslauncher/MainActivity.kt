@@ -107,6 +107,7 @@ class MainActivity : Activity() {
     private lateinit var dockLabel: TextView
     private lateinit var drawerOverlay: LinearLayout
     private lateinit var weatherText: TextView
+    private lateinit var statusText: TextView
     private lateinit var timeText: TextView
     private lateinit var dateText: TextView
     private lateinit var statusPill: LinearLayout
@@ -136,7 +137,7 @@ class MainActivity : Activity() {
 
     private val weatherRunnable = object : Runnable {
         override fun run() {
-            fetchLiveWeather()
+            fetchRealWeather()
             handler.postDelayed(this, 1800000)
         }
     }

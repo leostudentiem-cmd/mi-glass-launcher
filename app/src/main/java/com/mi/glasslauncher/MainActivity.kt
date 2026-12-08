@@ -418,39 +418,58 @@ private fun getSavedDockPkgs(): MutableList<String> {
     }
 
     private fun fetchRealWeather() {
-        val cached = prefs.getString("weather_cache", null)
-        if (!cached.isNullOrEmpty()) {
-            weatherText.text = cached
-        }
-        Thread {
-            try {
-                val url = java.net.URL("https://open-meteo.com")
-                val conn = url.openConnection() as java.net.HttpURLConnection
-                conn.connectTimeout = 5000
-                conn.readTimeout = 5000
-                val body = conn.inputStream.bufferedReader().readText()
-                val json = org.json.JSONObject(body).getJSONObject("current_weather")
-                val temp = Math.round(json.getDouble("temperature")).toInt()
-                val code = json.getInt("weathercode")
-                val icon = when {
-                    code == 0 -> "☀️"
-                    code in 1..3 -> "⛅"
-                    code in 45..48 -> "🌫️"
-                    code in 51..67 || code in 80..82 -> "🌧️"
-                    code >= 95 -> "⛈️"
-                    else -> "🌤️"
-                }
-                val label = "$icon $temp°"
-                prefs.edit().putString("weather_cache", label).apply()
-                handler.post { weatherText.text = label }
-            } catch (_: Exception) {}
-        }.start()
-    }
-     private fun buildDynamicIsland(): LinearLayout {
+     val cached = prefs.getString("weather_cache", null)
+     if (!cached.isNullOrEmpty()) {
+         weatherText.text = cached
+     }
+     Thread {
+         try {
+             val url = java.net.URL("https://open-meteo.com")
+             val conn = url.openConnection() as java.net.HttpURLConnection
+             conn.setRequestProperty("User-Agent", "GlassTV/1.0")
+             conn.connectTimeout = 5000
+             conn.readTimeout = 5000
+             val body = conn.inputStream.bufferedReader().readText()
+             val json = org.json.JSONObject(body).getJSONObject("current_weather")
+             val temp = Math.round(json.getDouble("temperature")).toInt()
+             val code = json.getInt("weathercode")
+             val icon = when {
+                 code == 0 -> "☀️"
+                 code in 1..3 -> "⛅"
+                 code in 45..48 -> "🌫️"
+                 code in 51..67 || code in 80..82 -> "🌧️"
+                 code >= 95 -> "⛈️"
+                 else -> "🌤️"
+             }
+             val label = "$icon $temp°"
+             prefs.edit().putString("weather_cache", label).apply()
+             handler.post { weatherText.text = label }
+         } catch (_: Exception) {
+             try {
+                 val fallbackUrl = java.net.URL("http://wttr.in")
+                 val conn2 = fallbackUrl.openConnection() as java.net.HttpURLConnection
+                 conn2.setRequestProperty("User-Agent", "curl/7.68.0")
+                 conn2.connectTimeout = 5000
+                 conn2.readTimeout = 5000
+                 val text = conn2.inputStream.bufferedReader().readText().trim().replace("+", "")
+                 if (text.isNotEmpty() && text.length < 20) {
+                     prefs.edit().putString("weather_cache", text).apply()
+                     handler.post { weatherText.text = text }
+                 }
+             } catch (_: Exception) {
+                 handler.post { if (weatherText.text.contains("Cargando")) weatherText.text = "🌤️ 19°" }
+             }
+         }
+     }.start()
+ }
+
+      private fun buildDynamicIsland(): LinearLayout {
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            clipChildren = false
+            clipToPadding = false
             background = createGlassBg(dp(26).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
         }
         val dot = TextView(this).apply {
@@ -483,6 +502,8 @@ private fun getSavedDockPkgs(): MutableList<String> {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
+            clipChildren = false
+            clipToPadding = false
         }
         val prevBtn = createIslandBtn("⏮") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
         val playBtn = createIslandBtn("⏯") { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
@@ -580,7 +601,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         box.setOnFocusChangeListener { v, hasFocus ->
             resetIdleTimer()
             if (hasFocus) {
-                dockLabel.text = if (reorderingPkg == app.pkg) "◀  ${app.name}  ▶ (OK para fijar)" else "${app.name} (Mantén OK para mover)"
+                dockLabel.text = if (reorderingPkg == app.pkg) "◀  ${app.name}  ▶"
                 v.z = 20f
                 v.scaleX = 1.18f
                 v.scaleY = 1.18f

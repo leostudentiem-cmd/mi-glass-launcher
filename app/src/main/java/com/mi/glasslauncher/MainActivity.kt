@@ -108,6 +108,11 @@ class MainActivity : Activity() {
     private lateinit var drawerOverlay: LinearLayout
     private lateinit var weatherText: TextView
     private lateinit var statusText: TextView
+    private lateinit var wifiIconView: View
+    private lateinit var btIconView: View
+    private var isWifiConnected = true
+    private var isBtEnabled = false
+    private var isDrawerOpen = false
     private lateinit var timeText: TextView
     private lateinit var dateText: TextView
     private lateinit var statusPill: LinearLayout
@@ -350,9 +355,8 @@ private fun getSavedDockPkgs(): MutableList<String> {
         }
         dockContainer.addView(bgBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
 
-        val allAppsBtn = createDockTextBtn("APPS", "Todas las aplicaciones") {
-            drawerOverlay.visibility = View.VISIBLE
-            drawerOverlay.requestFocus()
+       val allAppsBtn = createDockTextBtn("APPS", "Todas las aplicaciones") {
+    openAppDrawer()
         }
         dockContainer.addView(allAppsBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
 
@@ -366,7 +370,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         }
     }
 
-    private fun buildStatusPill(): LinearLayout {
+        private fun buildStatusPill(): LinearLayout {
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -375,13 +379,58 @@ private fun getSavedDockPkgs(): MutableList<String> {
             isFocusableInTouchMode = true
             background = createGlassBg(dp(22).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
         }
+
+        wifiIconView = object : View(this) {
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = dp(2).toFloat()
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                    color = if (isWifiConnected) Color.WHITE else Color.parseColor("#FF453A")
+                }
+                val cx = width / 2f
+                val cy = height * 0.82f
+                canvas.drawArc(cx - dp(9), cy - dp(9), cx + dp(9), cy + dp(9), 225f, 90f, false, p)
+                canvas.drawArc(cx - dp(6), cy - dp(6), cx + dp(6), cy + dp(6), 225f, 90f, false, p)
+                p.style = android.graphics.Paint.Style.FILL
+                canvas.drawCircle(cx, cy - dp(1), dp(1.8f), p)
+            }
+        }
+        pill.addView(wifiIconView, LinearLayout.LayoutParams(dp(20), dp(18)).apply { rightMargin = dp(8) })
+
         statusText = TextView(this).apply {
-            text = "Wi-Fi • BT"
+            text = "Wi-Fi"
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD
         }
         pill.addView(statusText)
+
+        btIconView = object : View(this) {
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = dp(1.8f)
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                    strokeJoin = android.graphics.Paint.Join.ROUND
+                    color = Color.parseColor("#64D2FF")
+                }
+                val cx = width / 2f
+                val path = android.graphics.Path().apply {
+                    moveTo(cx - dp(3), dp(5))
+                    lineTo(cx + dp(3), dp(12))
+                    lineTo(cx, dp(15))
+                    lineTo(cx, dp(2))
+                    lineTo(cx + dp(3), dp(5))
+                    lineTo(cx - dp(3), dp(12))
+                }
+                canvas.drawPath(path, p)
+            }
+        }.apply { visibility = View.GONE }
+        pill.addView(btIconView, LinearLayout.LayoutParams(dp(14), dp(17)).apply { leftMargin = dp(8) })
+
         pill.setOnFocusChangeListener { v, hasFocus ->
             resetIdleTimer()
             if (hasFocus) {
@@ -408,12 +457,14 @@ private fun getSavedDockPkgs(): MutableList<String> {
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
             val net = cm.activeNetworkInfo
-            val wifiLabel = if (net != null && net.isConnected) "📶 Conectado" else "⚠️ Sin red"
+            isWifiConnected = net != null && net.isConnected
             val btAdapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-            val btLabel = if (btAdapter != null && btAdapter.isEnabled) " • BT ON" else ""
-            statusText.text = "$wifiLabel$btLabel"
+            isBtEnabled = btAdapter != null && btAdapter.isEnabled
+            statusText.text = if (isWifiConnected) "Wi-Fi" else "Sin red"
+            btIconView.visibility = if (isBtEnabled) View.VISIBLE else View.GONE
+            wifiIconView.invalidate()
         } catch (_: Exception) {
-            statusText.text = "📶 Red • BT"
+            statusText.text = "Wi-Fi"
         }
     }
 
@@ -669,14 +720,18 @@ private fun getSavedDockPkgs(): MutableList<String> {
         return box
     }
 
-    private fun createAppDrawer(): LinearLayout {
+       private fun createAppDrawer(): LinearLayout {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             z = 40f
-            setBackgroundColor(Color.parseColor("#F00E121E"))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#F50B0E17"), Color.parseColor("#FA151C2C"))
+            )
             setPadding(dp(48), dp(30), dp(48), dp(30))
         }
+
         val header = TextView(this).apply {
             text = "Todas las apps"
             setTextColor(Color.WHITE)
@@ -734,6 +789,31 @@ scroll.addView(grid)
 container.addView(scroll)
 return container
 }
+           private fun openAppDrawer() {
+        if (isDrawerOpen) return
+        isDrawerOpen = true
+        drawerOverlay.visibility = View.VISIBLE
+        drawerOverlay.translationY = rootFrame.height.toFloat().coerceAtLeast(dp(720).toFloat())
+        drawerOverlay.animate().translationY(0f).setDuration(320).start()
+        bottomZone.animate().alpha(0f).setDuration(200).start()
+        drawerOverlay.postDelayed({
+            val scroll = drawerOverlay.getChildAt(1) as? ScrollView
+            val grid = scroll?.getChildAt(0) as? GridLayout
+            grid?.getChildAt(0)?.requestFocus()
+        }, 120)
+    }
+
+    private fun closeAppDrawer() {
+        if (!isDrawerOpen) return
+        isDrawerOpen = false
+        val targetY = rootFrame.height.toFloat().coerceAtLeast(dp(720).toFloat())
+        drawerOverlay.animate().translationY(targetY).setDuration(280).withEndAction {
+            drawerOverlay.visibility = View.GONE
+        }.start()
+        bottomZone.animate().alpha(1f).setDuration(250).start()
+        rebuildDock(true)
+    }
+
 private fun updateClock() {
 val now = Date()
 timeText.text = SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
@@ -781,12 +861,15 @@ resetIdleTimer()
 return true
 }
 resetIdleTimer()
-if (event.keyCode == KeyEvent.KEYCODE_BACK && drawerOverlay.visibility == View.VISIBLE) {
-drawerOverlay.visibility = View.GONE
-rebuildDock(true)
-return true
-}
-}
-return super.dispatchKeyEvent(event)
-}
+ if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !isDrawerOpen && bottomZone.hasFocus()) {
+                openAppDrawer()
+                return true
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_BACK && isDrawerOpen) {
+                closeAppDrawer()
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
 }

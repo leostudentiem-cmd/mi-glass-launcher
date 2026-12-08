@@ -728,10 +728,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             z = 40f
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#F50B0E17"), Color.parseColor("#FA151C2C"))
-            )
+            setBackgroundColor(Color.parseColor("#0A1326"))
             setPadding(dp(48), dp(30), dp(48), dp(30))
         }
 
@@ -745,7 +742,8 @@ private fun getSavedDockPkgs(): MutableList<String> {
         container.addView(header)
         val scroll = ScrollView(this)
         val grid = GridLayout(this).apply { columnCount = 6 }
-        for (app in allApps) {
+         for (i in allApps.indices) {
+            val app = allApps[i]
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -758,43 +756,52 @@ private fun getSavedDockPkgs(): MutableList<String> {
             val name = TextView(this).apply {
                 text = app.name
                 setTextColor(Color.WHITE)
-setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-gravity = Gravity.CENTER
-maxLines = 1
-ellipsize = TextUtils.TruncateAt.END
-setPadding(0, dp(6), 0, 0)
-}
-item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
-item.addView(name, LinearLayout.LayoutParams(-1, -2))
-item.setOnFocusChangeListener { v, hasFocus ->
-if (hasFocus) {
-v.scaleX = 1.06f
-v.scaleY = 1.06f
-v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
-} else {
-v.scaleX = 1.0f
-v.scaleY = 1.0f
-v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
-}
-}
-item.setOnClickListener { launchApp(app.pkg) }
-item.setOnLongClickListener {
-toggleDockApp(app)
-true
-}
-val glp = GridLayout.LayoutParams().apply {
-width = dp(132)
-setMargins(dp(6), dp(6), dp(6), dp(6))
-}
-grid.addView(item, glp)
-}
-scroll.addView(grid)
-container.addView(scroll)
-return container
-}
-           private fun openAppDrawer() {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(6), 0, 0)
+            }
+            item.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+            item.addView(name, LinearLayout.LayoutParams(-1, -2))
+            item.setOnFocusChangeListener { v, hasFocus ->
+                if (hasFocus) {
+                    v.scaleX = 1.06f
+                    v.scaleY = 1.06f
+                    v.background = createGlassBg(dp(16).toFloat(), "#4DFFFFFF", "#FFFFFFFF", 2)
+                } else {
+                    v.scaleX = 1.0f
+                    v.scaleY = 1.0f
+                    v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+                }
+            }
+            item.setOnClickListener { launchApp(app.pkg) }
+            item.setOnLongClickListener {
+                toggleDockApp(app)
+                true
+            }
+            if (i < 6) {
+                item.setOnKeyListener { _, keyCode, event ->
+                    if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                        closeAppDrawer()
+                        true
+                    } else false
+                }
+            }
+            val glp = GridLayout.LayoutParams().apply {
+                width = dp(132)
+                setMargins(dp(6), dp(6), dp(6), dp(6))
+            }
+            grid.addView(item, glp)
+        }
+        scroll.addView(grid)
+        container.addView(scroll)
+        return container
+    }
+              private fun openAppDrawer() {
         if (isDrawerOpen) return
         isDrawerOpen = true
+        statusPill.isFocusable = false
         drawerOverlay.visibility = View.VISIBLE
         drawerOverlay.translationY = rootFrame.height.toFloat().coerceAtLeast(dp(720).toFloat())
         drawerOverlay.animate().translationY(0f).setDuration(320).start()
@@ -809,6 +816,7 @@ return container
     private fun closeAppDrawer() {
         if (!isDrawerOpen) return
         isDrawerOpen = false
+        statusPill.isFocusable = true
         val targetY = rootFrame.height.toFloat().coerceAtLeast(dp(720).toFloat())
         drawerOverlay.animate().translationY(targetY).setDuration(280).withEndAction {
             drawerOverlay.visibility = View.GONE

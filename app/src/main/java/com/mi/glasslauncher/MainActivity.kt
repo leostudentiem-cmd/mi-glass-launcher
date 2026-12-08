@@ -284,11 +284,21 @@ class MainActivity : Activity() {
 }
         override fun onResume() {
         super.onResume()
+        val updatedApps = loadInstalledApps()
+        if (updatedApps.size != allApps.size) {
+            allApps = updatedApps
+            rebuildDock(false)
+            rootFrame.removeView(drawerOverlay)
+            drawerOverlay = createAppDrawer()
+            rootFrame.addView(drawerOverlay, FrameLayout.LayoutParams(-1, -1))
+        }
         rootFrame.scaleX = 1.04f
         rootFrame.scaleY = 1.04f
         rootFrame.alpha = 0f
         rootFrame.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).start()
     }
+
+
 
     private fun launchAppWithAnim(pkg: String, sourceView: View) {
         sourceView.animate().scaleX(1.28f).scaleY(1.28f).setDuration(140).start()
@@ -331,6 +341,54 @@ private fun getSavedDockPkgs(): MutableList<String> {
         prefs.edit().putString("dock_pkgs", pkgs.joinToString(",")).apply()
         rebuildDock(false)
     }
+        private fun showAppOptionsMenu(app: AppItem, fromDock: Boolean, dockIndex: Int = -1) {
+        val isInDock = getSavedDockPkgs().contains(app.pkg)
+        val options = mutableListOf<String>()
+        if (fromDock) {
+            options.add("Mover posición en el dock")
+            options.add("Quitar del dock")
+        } else {
+            options.add(if (isInDock) "Quitar del dock" else "Añadir al dock")
+        }
+        options.add("Información de la app")
+        options.add("Desinstalar")
+
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(app.name)
+            .setItems(options.toTypedArray()) { _, which ->
+                when (options[which]) {
+                    "Mover posición en el dock" -> {
+                        reorderingPkg = app.pkg
+                        rebuildDock(false)
+                        if (dockIndex >= 0) dockContainer.getChildAt(dockIndex)?.requestFocus()
+                    }
+                    "Añadir al dock", "Quitar del dock" -> {
+                        toggleDockApp(app)
+                        if (fromDock) rebuildDock(true)
+                    }
+                    "Información de la app" -> {
+                        try {
+                            val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = android.net.Uri.parse("package:${app.pkg}")
+                            }
+                            startActivity(intent)
+                        } catch (_: Exception) {}
+                    }
+                    "Desinstalar" -> {
+                        try {
+                            val intent = Intent(Intent.ACTION_DELETE).apply {
+                                data = android.net.Uri.parse("package:${app.pkg}")
+                            }
+                            startActivity(intent)
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "No se puede desinstalar esta app del sistema", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            .show()
+    }
+
 
     private fun moveDockApp(pkg: String, delta: Int) {
         val pkgs = getSavedDockPkgs()
@@ -710,9 +768,8 @@ private fun getSavedDockPkgs(): MutableList<String> {
             }
         }
         box.setOnLongClickListener {
-            reorderingPkg = if (reorderingPkg == app.pkg) null else app.pkg
-            rebuildDock(false)
-            dockContainer.getChildAt(index)?.requestFocus()
+             box.setOnLongClickListener {
+            showAppOptionsMenu(app, fromDock = true, dockIndex = index)
             true
         }
         box.setOnClickListener { v ->
@@ -870,10 +927,11 @@ private fun getSavedDockPkgs(): MutableList<String> {
                 }
             }
              item.setOnClickListener { v -> launchAppWithAnim(app.pkg, v) }
-            item.setOnLongClickListener {
-                toggleDockApp(app)
+             item.setOnLongClickListener {
+                showAppOptionsMenu(app, fromDock = false)
                 true
             }
+
                         item.setOnKeyListener { _, keyCode, event ->
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 val total = allApps.size

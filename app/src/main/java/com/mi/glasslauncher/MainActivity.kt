@@ -341,7 +341,44 @@ private fun getSavedDockPkgs(): MutableList<String> {
         prefs.edit().putString("dock_pkgs", pkgs.joinToString(",")).apply()
         rebuildDock(false)
     }
-        private fun showAppOptionsMenu(app: AppItem, fromDock: Boolean, dockIndex: Int = -1) {
+           private fun showAppOptionsMenu(app: AppItem, fromDock: Boolean, dockIndex: Int = -1) {
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(20), dp(22), dp(20))
+            background = createGlassBg(dp(26).toFloat(), "#E60D1322", "#55FFFFFF", 2)
+        }
+
+        // Cabecera con icono y nombre de la app
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), dp(14))
+        }
+        val iconView = ImageView(this).apply {
+            setImageDrawable(app.icon)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        val titleView = TextView(this).apply {
+            text = app.name
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(12), 0, 0, 0)
+        }
+        header.addView(iconView, LinearLayout.LayoutParams(dp(36), dp(36)))
+        header.addView(titleView, LinearLayout.LayoutParams(-1, -2))
+        card.addView(header)
+
+        // Línea divisoria sutil
+        val divider = View(this).apply { setBackgroundColor(Color.parseColor("#26FFFFFF")) }
+        card.addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(10) })
+
         val isInDock = getSavedDockPkgs().contains(app.pkg)
         val options = mutableListOf<String>()
         if (fromDock) {
@@ -353,10 +390,40 @@ private fun getSavedDockPkgs(): MutableList<String> {
         options.add("Información de la app")
         options.add("Desinstalar")
 
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(app.name)
-            .setItems(options.toTypedArray()) { _, which ->
-                when (options[which]) {
+        var firstBtn: View? = null
+        for (i in options.indices) {
+            val label = options[i]
+            val isDanger = label == "Desinstalar"
+            val btn = TextView(this).apply {
+                text = label
+                setTextColor(if (isDanger) Color.parseColor("#FF6B6B") else Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                background = createGlassBg(dp(14).toFloat(), "#14FFFFFF", "#00FFFFFF", 1)
+            }
+            if (i == 0) firstBtn = btn
+
+            btn.setOnFocusChangeListener { v, hasFocus ->
+                if (hasFocus) {
+                    v.scaleX = 1.03f
+                    v.scaleY = 1.03f
+                    val fill = if (isDanger) "#4DFF3B30" else "#38FFFFFF"
+                    val stroke = if (isDanger) "#FFFF6B6B" else "#FFFFFFFF"
+                    v.background = createGlassBg(dp(14).toFloat(), fill, stroke, 2)
+                } else {
+                    v.scaleX = 1.0f
+                    v.scaleY = 1.0f
+                    v.background = createGlassBg(dp(14).toFloat(), "#14FFFFFF", "#00FFFFFF", 1)
+                }
+            }
+
+            btn.setOnClickListener {
+                dialog.dismiss()
+                when (label) {
                     "Mover posición en el dock" -> {
                         reorderingPkg = app.pkg
                         rebuildDock(false)
@@ -386,7 +453,16 @@ private fun getSavedDockPkgs(): MutableList<String> {
                     }
                 }
             }
-            .show()
+
+            val lp = LinearLayout.LayoutParams(dp(270), -2).apply {
+                if (i < options.size - 1) bottomMargin = dp(8)
+            }
+            card.addView(btn, lp)
+        }
+
+        dialog.setContentView(card)
+        dialog.show()
+        firstBtn?.requestFocus()
     }
 
 

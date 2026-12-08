@@ -838,6 +838,17 @@ private fun getSavedDockPkgs(): MutableList<String> {
                     } else false
                 }
             }
+            val lastRowStart = ((allApps.size - 1) / 6) * 6
+            if (i >= lastRowStart) {
+                item.setOnKeyListener { _, keyCode, event ->
+                    if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        val targetIndex = (i % 6).coerceAtMost(grid.childCount - 1)
+                        grid.getChildAt(targetIndex)?.requestFocus()
+                        scroll.smoothScrollTo(0, 0)
+                        true
+                    } else false
+                }
+            }
             val glp = GridLayout.LayoutParams().apply {
                 width = dp(132)
                 setMargins(dp(6), dp(6), dp(6), dp(6))

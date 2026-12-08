@@ -790,7 +790,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         val state = MediaListener.activeController?.playbackState?.state
         val hasSession = MediaListener.activeController != null && 
             (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_BUFFERING)
-        val isActive = hasSession
+        val isActive = am.isMusicActive || hasSession
         val song = MediaListener.currentSong
         val artist = MediaListener.currentArtist
 

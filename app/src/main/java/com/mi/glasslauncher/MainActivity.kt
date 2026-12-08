@@ -128,6 +128,9 @@ class MainActivity : Activity() {
     private var currentBgIndex = 0
     private var reorderingPkg: String? = null
     private val totalBgs = 4
+      private val navTone by lazy {
+        try { android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 65) } catch (_: Exception) { null }
+    }
     private val handler = Handler(Looper.getMainLooper())
     private var isIdle = false
     private val idleRunnable = Runnable { enterIdleMode() }
@@ -281,24 +284,27 @@ class MainActivity : Activity() {
         handler.post(clockRunnable)
         handler.post(weatherRunnable)
         resetIdleTimer()
-        bgImage.scaleX = 1.12f
-        bgImage.scaleY = 1.12f
+        bgImage.scaleX = 1.18f
+        bgImage.scaleY = 1.18f
         bgImage.alpha = 0f
-        fgImage.scaleX = 1.12f
-        fgImage.scaleY = 1.12f
+        fgImage.scaleX = 1.18f
+        fgImage.scaleY = 1.18f
         fgImage.alpha = 0f
         clockContainer.alpha = 0f
-        clockContainer.translationY = -dp(24).toFloat()
+        clockContainer.translationY = -dp(45).toFloat()
         bottomZone.alpha = 0f
-        bottomZone.translationY = dp(35).toFloat()
+        bottomZone.translationY = dp(60).toFloat()
         islandPill.alpha = 0f
-        islandPill.translationY = -dp(20).toFloat()
+        islandPill.translationY = -dp(35).toFloat()
 
-        bgImage.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(650).start()
-        fgImage.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(650).start()
-        clockContainer.animate().alpha(1f).translationY(0f).setStartDelay(120).setDuration(500).start()
-        islandPill.animate().alpha(1f).translationY(0f).setStartDelay(180).setDuration(450).start()
-        bottomZone.animate().alpha(1f).translationY(0f).setStartDelay(220).setDuration(500).start()
+        rootFrame.postDelayed({
+            val interp = android.view.animation.DecelerateInterpolator(2f)
+            bgImage.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(1100).setInterpolator(interp).start()
+            fgImage.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(1100).setInterpolator(interp).start()
+            clockContainer.animate().alpha(1f).translationY(0f).setStartDelay(250).setDuration(850).setInterpolator(interp).start()
+            islandPill.animate().alpha(1f).translationY(0f).setStartDelay(350).setDuration(750).setInterpolator(interp).start()
+            bottomZone.animate().alpha(1f).translationY(0f).setStartDelay(450).setDuration(850).setInterpolator(interp).start()
+        }, 350)
 
 }
         override fun onResume() {
@@ -1124,16 +1130,16 @@ statusPill.animate().alpha(0f).setDuration(600).start()
 }
 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 if (event.action == KeyEvent.ACTION_DOWN) {
-    if (event.keyCode in listOf(
+                if (event.keyCode in listOf(
                     KeyEvent.KEYCODE_DPAD_LEFT,
                     KeyEvent.KEYCODE_DPAD_RIGHT,
                     KeyEvent.KEYCODE_DPAD_UP,
                     KeyEvent.KEYCODE_DPAD_DOWN
                 )
             ) {
-                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                am.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.7f)
+                try { navTone?.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 35) } catch (_: Exception) {}
             }
+
 if (reorderingPkg != null) {
 when (event.keyCode) {
 KeyEvent.KEYCODE_DPAD_LEFT -> {

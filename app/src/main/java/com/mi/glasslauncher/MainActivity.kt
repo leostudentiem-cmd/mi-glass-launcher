@@ -625,39 +625,46 @@ private fun getSavedDockPkgs(): MutableList<String> {
         handler.postDelayed({ renderIsland() }, 300)
     }
 
-    private fun renderIsland() {
-     val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-     val song = MediaListener.currentSong
-     val artist = MediaListener.currentArtist
-     if (am.isMusicActive || !song.isNullOrEmpty()) {
-         islandDot.visibility = View.VISIBLE
-         islandTitle.visibility = View.VISIBLE
-         islandTitle.text = if (!song.isNullOrEmpty()) song else "Música activa"
-         islandTitle.maxLines = 1
-         islandTitle.ellipsize = TextUtils.TruncateAt.END
-         islandTitle.maxWidth = dp(240)
-         islandSubtitle.text = if (!artist.isNullOrEmpty()) artist else "En reproducción"
-         islandSubtitle.maxLines = 1
-         islandSubtitle.ellipsize = TextUtils.TruncateAt.END
-         islandSubtitle.maxWidth = dp(240)
-         islandSubtitle.visibility = View.VISIBLE
-         islandControls.visibility = View.VISIBLE
-         if (!islandExpanded) {
-             islandExpanded = true
-             islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
-         }
-     } else {
-         islandDot.visibility = View.GONE
-         islandTitle.visibility = View.GONE
-         islandSubtitle.visibility = View.GONE
-         islandControls.visibility = View.GONE
-         if (islandExpanded) {
-             islandExpanded = false
-             islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
-         }
-     }
- }
+       private fun renderIsland() {
+        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val state = MediaListener.activeController?.playbackState?.state
+        val hasSession = MediaListener.activeController != null && 
+            (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_BUFFERING)
+        val isActive = am.isMusicActive || hasSession
+        val song = MediaListener.currentSong
+        val artist = MediaListener.currentArtist
 
+        if (isActive) {
+            islandDot.visibility = View.VISIBLE
+            islandTitle.visibility = View.VISIBLE
+            islandTitle.text = if (!song.isNullOrEmpty()) song else "Música activa"
+            islandTitle.maxLines = 1
+            islandTitle.ellipsize = TextUtils.TruncateAt.END
+            islandTitle.maxWidth = dp(240)
+            
+            val baseSub = if (!artist.isNullOrEmpty()) artist else "En reproducción"
+            islandSubtitle.text = if (state == PlaybackState.STATE_PAUSED) "En pausa • $baseSub" else baseSub
+            islandSubtitle.maxLines = 1
+            islandSubtitle.ellipsize = TextUtils.TruncateAt.END
+            islandSubtitle.maxWidth = dp(240)
+            islandSubtitle.visibility = View.VISIBLE
+            islandControls.visibility = View.VISIBLE
+            
+            if (!islandExpanded) {
+                islandExpanded = true
+                islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
+            }
+        } else {
+            islandDot.visibility = View.GONE
+            islandTitle.visibility = View.GONE
+            islandSubtitle.visibility = View.GONE
+            islandControls.visibility = View.GONE
+            if (islandExpanded) {
+                islandExpanded = false
+                islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+            }
+        }
+    }
 
         private fun applyWallpaper(index: Int) {
         val safeIdx = index % totalBgs

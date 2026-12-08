@@ -348,18 +348,14 @@ private fun getSavedDockPkgs(): MutableList<String> {
             rightMargin = dp(14)
         })
 
-        val bgBtn = createDockTextBtn("BG", "Cambiar fondo de pantalla") {
+                   val bgBtn = createDockWallpaperBtn {
             currentBgIndex = (currentBgIndex + 1) % totalBgs
             applyWallpaper(currentBgIndex)
             prefs.edit().putInt("bg_index", currentBgIndex).apply()
+
         }
         dockContainer.addView(bgBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
-
-       val allAppsBtn = createDockTextBtn("APPS", "Todas las aplicaciones") {
-    openAppDrawer()
-        }
-        dockContainer.addView(allAppsBtn, LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) })
-
+        
         val settingsBtn = createDockTextBtn("•••", "Ajustes del TV") {
             startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
         }
@@ -722,6 +718,60 @@ private fun getSavedDockPkgs(): MutableList<String> {
         box.setOnClickListener { onClick() }
         return box
     }
+        private fun createDockWallpaperBtn(onClick: () -> Unit): FrameLayout {
+        val card = FrameLayout(this).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(18).toFloat(), "#26FFFFFF", "#4DFFFFFF", 1)
+        }
+        val iconView = object : View(this) {
+            private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            private val path = android.graphics.Path()
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat()
+                val h = height.toFloat()
+                p.style = android.graphics.Paint.Style.STROKE
+                p.strokeWidth = dp(2).toFloat()
+                p.color = Color.WHITE
+                canvas.drawRoundRect(
+                    w * 0.22f, h * 0.26f, w * 0.78f, h * 0.74f,
+                    dp(5).toFloat(), dp(5).toFloat(), p
+                )
+                p.style = android.graphics.Paint.Style.FILL
+                canvas.drawCircle(w * 0.37f, h * 0.41f, w * 0.055f, p)
+                path.reset()
+                path.moveTo(w * 0.25f, h * 0.71f)
+                path.lineTo(w * 0.45f, h * 0.50f)
+                path.lineTo(w * 0.57f, h * 0.62f)
+                path.lineTo(w * 0.65f, h * 0.54f)
+                path.lineTo(w * 0.75f, h * 0.71f)
+                path.close()
+                canvas.drawPath(path, p)
+            }
+        }
+        card.addView(iconView, FrameLayout.LayoutParams(-1, -1))
+        card.setOnFocusChangeListener { v, hasFocus ->
+            resetIdleTimer()
+            if (hasFocus) {
+                dockLabel.text = "Cambiar fondo de pantalla"
+                v.z = 20f
+                v.scaleX = 1.18f
+                v.scaleY = 1.18f
+                v.translationY = -dp(7).toFloat()
+                v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
+            } else {
+                v.z = 0f
+                v.scaleX = 1.0f
+                v.scaleY = 1.0f
+                v.translationY = 0f
+                v.background = createGlassBg(dp(18).toFloat(), "#26FFFFFF", "#4DFFFFFF", 1)
+            }
+        }
+        card.setOnClickListener { onClick() }
+        return card
+    }
+
 
        private fun createAppDrawer(): LinearLayout {
         val container = LinearLayout(this).apply {

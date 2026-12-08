@@ -87,6 +87,7 @@ class MainActivity : Activity() {
 
     private lateinit var rootFrame: FrameLayout
     private lateinit var bgImage: ImageView
+    private lateinit var fgImage: ImageView
     private lateinit var clockContainer: LinearLayout
     private lateinit var bottomZone: LinearLayout
     private lateinit var dockLabel: TextView
@@ -125,6 +126,7 @@ class MainActivity : Activity() {
         }
 
         bgImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        fgImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         applyWallpaper(currentBgIndex)
         rootFrame.addView(bgImage, FrameLayout.LayoutParams(-1, -1))
 
@@ -183,8 +185,10 @@ class MainActivity : Activity() {
         clockContainer.addView(dateText)
         clockContainer.addView(timeText)
         mainLayout.addView(clockContainer, LinearLayout.LayoutParams(-1, 0, 1f))
+        rootFrame.addView(fgImage, FrameLayout.LayoutParams(-1, -1))
 
         bottomZone = LinearLayout(this).apply {
+            z=10f
             orientation = LinearLayout.VERTICAL
             clipChildren = false
             clipToPadding = false
@@ -266,10 +270,11 @@ class MainActivity : Activity() {
     }
 
     private fun applyWallpaper(index: Int) {
-        try {
-            bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$index.jpg"), null))
-        } catch (_: Exception) {}
-    }
+    try {
+        bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$index.jpg"), null))
+        fgImage.setImageDrawable(Drawable.createFromStream(assets.open("fg$index.png"), null))
+    } catch (_: Exception) {}
+}
 
     private fun createDockIcon(drawable: Drawable, label: String, onClick: () -> Unit): View {
         val box = FrameLayout(this).apply {
@@ -407,19 +412,20 @@ val rawDate = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "CO")).format(no
 dateText.text = rawDate.substring(0, 1).uppercase() + rawDate.substring(1)
 }
 private fun resetIdleTimer() {
-if (isIdle) {
-isIdle = false
-bottomZone.animate().alpha(1f).setDuration(400).start()
-clockContainer.animate().translationY(0f).scaleX(1f).scaleY(1f).setDuration(400).start()
+    if (isIdle) {
+        isIdle = false
+        bottomZone.animate().alpha(1f).setDuration(400).start()
+        islandPill.animate().alpha(1f).setDuration(400).start()
+    }
+    handler.removeCallbacks(idleRunnable)
+    handler.postDelayed(idleRunnable, 120000)
 }
-handler.removeCallbacks(idleRunnable)
-handler.postDelayed(idleRunnable, 120000)
-}
+
 private fun enterIdleMode() {
-if (drawerOverlay.visibility == View.VISIBLE) return
-isIdle = true
-bottomZone.animate().alpha(0f).setDuration(600).start()
-clockContainer.animate().translationY(dp(90).toFloat()).scaleX(1.12f).scaleY(1.12f).setDuration(600).start()
+    if (drawerOverlay.visibility == View.VISIBLE) return
+    isIdle = true
+    bottomZone.animate().alpha(0f).setDuration(600).start()
+    islandPill.animate().alpha(0f).setDuration(600).start()
 }
 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 if (event.action == KeyEvent.ACTION_DOWN) {

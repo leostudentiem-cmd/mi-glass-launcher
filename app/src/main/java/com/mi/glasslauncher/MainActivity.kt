@@ -1,6 +1,8 @@
 package com.mi.glasslauncher
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.bluetooth.BluetoothAdapter
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -14,16 +16,18 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -31,6 +35,9 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -99,23 +106,17 @@ class MainActivity : Activity() {
     private lateinit var dockContainer: LinearLayout
     private lateinit var dockLabel: TextView
     private lateinit var drawerOverlay: LinearLayout
+    private lateinit var weatherText: TextView
     private lateinit var timeText: TextView
     private lateinit var dateText: TextView
+    private lateinit var statusPill: LinearLayout
+    private lateinit var statusLabel: TextView
 
     private lateinit var islandPill: LinearLayout
     private lateinit var islandTitle: TextView
     private lateinit var islandSubtitle: TextView
     private lateinit var islandControls: LinearLayout
     private var islandExpanded = false
-
-    private lateinit var volumePill: LinearLayout
-    private lateinit var volumeFill: View
-    private lateinit var volumePctText: TextView
-    private val hideVolumeRunnable = Runnable {
-        volumePill.animate().alpha(0f).setDuration(300).withEndAction {
-            volumePill.visibility = View.GONE
-        }.start()
-    }
 
     private var currentBgIndex = 0
     private val totalBgs = 4
@@ -127,7 +128,15 @@ class MainActivity : Activity() {
         override fun run() {
             updateClock()
             renderIsland()
+            updateStatusPill()
             handler.postDelayed(this, 2000)
+        }
+    }
+
+    private val weatherRunnable = object : Runnable {
+        override fun run() {
+            fetchLiveWeather()
+            handler.postDelayed(this, 1800000)
         }
     }
 
@@ -165,15 +174,21 @@ class MainActivity : Activity() {
         }
         rootFrame.addView(mainLayout, FrameLayout.LayoutParams(-1, -1))
 
-        val islandWrapper = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
+        val topBar = FrameLayout(this).apply {
             setPadding(0, 0, 0, dp(6))
             clipChildren = false
             clipToPadding = false
         }
         islandPill = buildDynamicIsland()
-        islandWrapper.addView(islandPill)
-        mainLayout.addView(islandWrapper, LinearLayout.LayoutParams(-1, -2))
+        topBar.addView(islandPill, FrameLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.CENTER
+        })
+
+        statusPill = buildStatusPill()
+        topBar.addView(statusPill, FrameLayout.LayoutParams(-2, -2).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        })
+        mainLayout.addView(topBar, LinearLayout.LayoutParams(-1, -2))
 
         clockContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -181,8 +196,8 @@ class MainActivity : Activity() {
             setPadding(0, dp(12), 0, 0)
         }
 
-        val weatherText = TextView(this).apply {
-            text = "18°"
+        weatherText = TextView(this).apply {
+            text = prefs.getString("cached_weather", "⛅ Cargando clima...")
             setTextColor(Color.parseColor("#EEFFFFFF"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             gravity = Gravity.CENTER
@@ -246,24 +261,19 @@ class MainActivity : Activity() {
         bottomZone.addView(dockWrapper)
         mainLayout.addView(bottomZone)
 
-        volumePill = buildVolumeHud()
-        val volLp = FrameLayout.LayoutParams(dp(56), dp(210)).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            rightMargin = dp(28)
-        }
-        rootFrame.addView(volumePill, volLp)
-
         drawerOverlay = createAppDrawer()
         rootFrame.addView(drawerOverlay, FrameLayout.LayoutParams(-1, -1))
 
         setContentView(rootFrame)
         updateClock()
+        updateStatusPill()
         renderIsland()
         MediaListener.onUpdate = { handler.post { renderIsland() } }
         handler.post(clockRunnable)
+        handler.post(weatherRunnable)
         resetIdleTimer()
-    }
-     private fun getSavedDockPkgs(): MutableList<String> {
+}
+private fun getSavedDockPkgs(): MutableList<String> {
         val saved = prefs.getString("dock_pkgs", null)
         if (!saved.isNullOrEmpty()) {
             return saved.split(",").filter { it.isNotEmpty() }.toMutableList()
@@ -293,6 +303,19 @@ class MainActivity : Activity() {
         rebuildDock(false)
     }
 
+    private fun moveDockApp(pkg: String, delta: Int) {
+        val pkgs = getSavedDockPkgs()
+        val idx = pkgs.indexOf(pkg)
+        val newIdx = idx + delta
+        if (idx != -1 && newIdx in pkgs.indices) {
+            val item = pkgs.removeAt(idx)
+            pkgs.add(newIdx, item)
+            prefs.edit().putString("dock_pkgs", pkgs.joinToString(",")).apply()
+            rebuildDock(false)
+            dockContainer.getChildAt(newIdx)?.requestFocus()
+        }
+    }
+
     private fun rebuildDock(focusFirst: Boolean) {
         dockContainer.removeAllViews()
         val savedPkgs = getSavedDockPkgs()
@@ -304,7 +327,7 @@ class MainActivity : Activity() {
         var firstDockView: View? = null
         for (i in dockApps.indices) {
             val app = dockApps[i]
-            val item = createDockIcon(app.icon, app.name) { launchApp(app.pkg) }
+            val item = createDockIcon(app, i) { launchApp(app.pkg) }
             if (i == 0) firstDockView = item
             val lp = LinearLayout.LayoutParams(dp(64), dp(64)).apply {
                 if (i < dockApps.size - 1) rightMargin = dp(14)
@@ -341,64 +364,87 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun buildVolumeHud(): LinearLayout {
+    private fun buildStatusPill(): LinearLayout {
         val pill = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(10), dp(14), dp(10), dp(14))
-            background = createGlassBg(dp(28).toFloat(), "#CC0A0D14", "#66FFFFFF", 2)
-            visibility = View.GONE
-            alpha = 0f
-            z = 30f
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(22).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
         }
-        volumePctText = TextView(this).apply {
-            text = "50%"
+        statusText = TextView(this).apply {
+            text = "Wi-Fi • BT"
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(8))
         }
-        pill.addView(volumePctText)
-
-        val track = FrameLayout(this).apply {
-            background = createGlassBg(dp(10).toFloat(), "#33FFFFFF", "#00FFFFFF", 0)
+        pill.addView(statusText)
+        pill.setOnFocusChangeListener { v, hasFocus ->
+            resetIdleTimer()
+            if (hasFocus) {
+                v.scaleX = 1.08f
+                v.scaleY = 1.08f
+                v.background = createGlassBg(dp(22).toFloat(), "#55FFFFFF", "#FFFFFFFF", 2)
+            } else {
+                v.scaleX = 1.0f
+                v.scaleY = 1.0f
+                v.background = createGlassBg(dp(22).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
+            }
         }
-        volumeFill = View(this).apply {
-            background = createGlassBg(dp(10).toFloat(), "#FFFFFFFF", "#00FFFFFF", 0)
+        pill.setOnClickListener {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
+            } catch (_: Exception) {
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            }
         }
-        track.addView(volumeFill, FrameLayout.LayoutParams(-1, dp(60)).apply {
-            gravity = Gravity.BOTTOM
-        })
-        pill.addView(track, LinearLayout.LayoutParams(dp(14), dp(125)))
-
-        val icon = TextView(this).apply {
-            text = "🔊"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-        }
-        pill.addView(icon)
         return pill
     }
 
-    private fun showGlassVolume() {
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-        val pct = (cur * 100) / max
-        volumePctText.text = if (cur == 0) "MUTE" else "$pct%"
-        val lp = volumeFill.layoutParams as FrameLayout.LayoutParams
-        lp.height = (dp(125) * cur) / max
-        volumeFill.layoutParams = lp
-
-        volumePill.visibility = View.VISIBLE
-        volumePill.animate().alpha(1f).setDuration(150).start()
-        handler.removeCallbacks(hideVolumeRunnable)
-        handler.postDelayed(hideVolumeRunnable, 2000)
+    private fun updateStatusPill() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val net = cm.activeNetworkInfo
+            val wifiLabel = if (net != null && net.isConnected) "📶 Conectado" else "⚠️ Sin red"
+            val btAdapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+            val btLabel = if (btAdapter != null && btAdapter.isEnabled) " • BT ON" else ""
+            statusText.text = "$wifiLabel$btLabel"
+        } catch (_: Exception) {
+            statusText.text = "📶 Red • BT"
+        }
     }
 
-    private fun buildDynamicIsland(): LinearLayout {
+    private fun fetchRealWeather() {
+        val cached = prefs.getString("weather_cache", null)
+        if (!cached.isNullOrEmpty()) {
+            weatherText.text = cached
+        }
+        Thread {
+            try {
+                val url = java.net.URL("https://open-meteo.com")
+                val conn = url.openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 5000
+                conn.readTimeout = 5000
+                val body = conn.inputStream.bufferedReader().readText()
+                val json = org.json.JSONObject(body).getJSONObject("current_weather")
+                val temp = Math.round(json.getDouble("temperature")).toInt()
+                val code = json.getInt("weathercode")
+                val icon = when {
+                    code == 0 -> "☀️"
+                    code in 1..3 -> "⛅"
+                    code in 45..48 -> "🌫️"
+                    code in 51..67 || code in 80..82 -> "🌧️"
+                    code >= 95 -> "⛈️"
+                    else -> "🌤️"
+                }
+                val label = "$icon $temp°"
+                prefs.edit().putString("weather_cache", label).apply()
+                handler.post { weatherText.text = label }
+            } catch (_: Exception) {}
+        }.start()
+    }
+     private fun buildDynamicIsland(): LinearLayout {
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -496,122 +542,141 @@ class MainActivity : Activity() {
             islandControls.visibility = View.VISIBLE
             if (!islandExpanded) {
                 islandExpanded = true
-islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
-}
-} else {
-islandTitle.text = "Glass TV"
-islandSubtitle.visibility = View.GONE
-islandControls.visibility = View.GONE
-if (islandExpanded) {
-islandExpanded = false
-islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
-}
-}
-}
-private fun applyWallpaper(index: Int) {
-try {
-bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$index.jpg"), null))
-fgImage.setImageDrawable(Drawable.createFromStream(assets.open("fg$index.png"), null))
-} catch (_: Exception) {}
-}
-private fun createDockIcon(drawable: Drawable, label: String, onClick: () -> Unit): View {
-val box = FrameLayout(this).apply {
-isFocusable = true
-isFocusableInTouchMode = true
-background = createGlassBg(dp(16).toFloat(), "#00FFFFFF", "#00FFFFFF", 2)
-outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-clipToOutline = true
-}
-val img = ImageView(this).apply {
-setImageDrawable(drawable)
-scaleType = ImageView.ScaleType.CENTER_CROP
-}
-box.addView(img, FrameLayout.LayoutParams(-1, -1))
-box.setOnFocusChangeListener { v, hasFocus ->
-resetIdleTimer()
-if (hasFocus) {
-dockLabel.text = label
-v.z = 20f
-v.scaleX = 1.18f
-v.scaleY = 1.18f
-v.translationY = -dp(7).toFloat()
-v.background = createGlassBg(dp(18).toFloat(), "#44FFFFFF", "#FFFFFFFF", 3)
-} else {
-v.z = 0f
-v.scaleX = 1.0f
-v.scaleY = 1.0f
-v.translationY = 0f
-v.background = createGlassBg(dp(16).toFloat(), "#00FFFFFF", "#00FFFFFF", 2)
-}
-}
-box.setOnClickListener { onClick() }
-return box
-}
-private fun createDockTextBtn(symbol: String, label: String, onClick: () -> Unit): View {
-val box = FrameLayout(this).apply {
-isFocusable = true
-isFocusableInTouchMode = true
-background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
-}
-val tv = TextView(this).apply {
-text = symbol
-setTextColor(Color.WHITE)
-setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-typeface = Typeface.DEFAULT_BOLD
-gravity = Gravity.CENTER
-}
-box.addView(tv, FrameLayout.LayoutParams(-1, -1))
-box.setOnFocusChangeListener { v, hasFocus ->
-resetIdleTimer()
-if (hasFocus) {
-dockLabel.text = label
-v.z = 20f
-v.scaleX = 1.18f
-v.scaleY = 1.18f
-v.translationY = -dp(7).toFloat()
-v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
-} else {
-v.z = 0f
-v.scaleX = 1.0f
-v.scaleY = 1.0f
-v.translationY = 0f
-v.background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
-}
-}
-box.setOnClickListener { onClick() }
-return box
-}
-private fun createAppDrawer(): LinearLayout {
-val container = LinearLayout(this).apply {
-orientation = LinearLayout.VERTICAL
-visibility = View.GONE
-z = 40f
-setBackgroundColor(Color.parseColor("#F00E121E"))
-setPadding(dp(48), dp(30), dp(48), dp(30))
-}
-val header = TextView(this).apply {
-text = "Todas las apps  (Mantén OK para añadir/quitar del dock • ATRÁS para volver)"
-setTextColor(Color.WHITE)
-setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-typeface = Typeface.DEFAULT_BOLD
-setPadding(0, 0, 0, dp(18))
-}
-container.addView(header)
-val scroll = ScrollView(this)
-val grid = GridLayout(this).apply { columnCount = 6 }
-for (app in allApps) {
-val item = LinearLayout(this).apply {
-orientation = LinearLayout.VERTICAL
-gravity = Gravity.CENTER
-setPadding(dp(8), dp(12), dp(8), dp(12))
-isFocusable = true
-isFocusableInTouchMode = true
-background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
-}
-val icon = ImageView(this).apply { setImageDrawable(app.icon) }
-val name = TextView(this).apply {
-text = app.name
-setTextColor(Color.WHITE)
+                islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
+            }
+        } else {
+            islandTitle.text = "Glass TV"
+            islandSubtitle.visibility = View.GONE
+            islandControls.visibility = View.GONE
+            if (islandExpanded) {
+                islandExpanded = false
+                islandPill.animate().scaleX(1f).scaleY(1f).setDuration(250).start()
+            }
+        }
+    }
+
+    private fun applyWallpaper(index: Int) {
+        try {
+            bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$index.jpg"), null))
+            fgImage.setImageDrawable(Drawable.createFromStream(assets.open("fg$index.png"), null))
+        } catch (_: Exception) {}
+    }
+
+    private fun createDockIcon(app: AppItem, index: Int, onClick: () -> Unit): View {
+        val box = FrameLayout(this).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(16).toFloat(), "#00FFFFFF", "#00FFFFFF", 2)
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+        }
+        val img = ImageView(this).apply {
+            setImageDrawable(app.icon)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        box.addView(img, FrameLayout.LayoutParams(-1, -1))
+        box.setOnFocusChangeListener { v, hasFocus ->
+            resetIdleTimer()
+            if (hasFocus) {
+                dockLabel.text = if (reorderingPkg == app.pkg) "◀  ${app.name}  ▶ (OK para fijar)" else "${app.name} (Mantén OK para mover)"
+                v.z = 20f
+                v.scaleX = 1.18f
+                v.scaleY = 1.18f
+                v.translationY = -dp(7).toFloat()
+                val border = if (reorderingPkg == app.pkg) "#FF30D158" else "#FFFFFFFF"
+                v.background = createGlassBg(dp(18).toFloat(), "#44FFFFFF", border, 3)
+            } else {
+                v.z = 0f
+                v.scaleX = 1.0f
+                v.scaleY = 1.0f
+                v.translationY = 0f
+                v.background = createGlassBg(dp(16).toFloat(), "#00FFFFFF", "#00FFFFFF", 2)
+            }
+        }
+        box.setOnLongClickListener {
+            reorderingPkg = if (reorderingPkg == app.pkg) null else app.pkg
+            rebuildDock(false)
+            dockContainer.getChildAt(index)?.requestFocus()
+            true
+        }
+        box.setOnClickListener {
+            if (reorderingPkg != null) {
+                reorderingPkg = null
+                rebuildDock(false)
+                dockContainer.getChildAt(index)?.requestFocus()
+            } else {
+                onClick()
+            }
+        }
+        return box
+    }
+
+    private fun createDockTextBtn(symbol: String, label: String, onClick: () -> Unit): View {
+        val box = FrameLayout(this).apply {
+            isFocusable = true
+            isFocusableInTouchMode = true
+            background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
+        }
+        val tv = TextView(this).apply {
+            text = symbol
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        box.addView(tv, FrameLayout.LayoutParams(-1, -1))
+        box.setOnFocusChangeListener { v, hasFocus ->
+            resetIdleTimer()
+            if (hasFocus) {
+                dockLabel.text = label
+                v.z = 20f
+                v.scaleX = 1.18f
+                v.scaleY = 1.18f
+                v.translationY = -dp(7).toFloat()
+                v.background = createGlassBg(dp(18).toFloat(), "#66FFFFFF", "#FFFFFFFF", 3)
+            } else {
+                v.z = 0f
+                v.scaleX = 1.0f
+                v.scaleY = 1.0f
+                v.translationY = 0f
+                v.background = createGlassBg(dp(16).toFloat(), "#26FFFFFF", "#44FFFFFF", 1)
+            }
+        }
+        box.setOnClickListener { onClick() }
+        return box
+    }
+
+    private fun createAppDrawer(): LinearLayout {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            z = 40f
+            setBackgroundColor(Color.parseColor("#F00E121E"))
+            setPadding(dp(48), dp(30), dp(48), dp(30))
+        }
+        val header = TextView(this).apply {
+            text = "Todas las apps"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, dp(18))
+        }
+        container.addView(header)
+        val scroll = ScrollView(this)
+        val grid = GridLayout(this).apply { columnCount = 6 }
+        for (app in allApps) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+                isFocusable = true
+                isFocusableInTouchMode = true
+                background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
+            }
+            val icon = ImageView(this).apply { setImageDrawable(app.icon) }
+            val name = TextView(this).apply {
+                text = app.name
+                setTextColor(Color.WHITE)
 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
 gravity = Gravity.CENTER
 maxLines = 1
@@ -657,6 +722,7 @@ if (isIdle) {
 isIdle = false
 bottomZone.animate().alpha(1f).setDuration(400).start()
 islandPill.animate().alpha(1f).setDuration(400).start()
+statusPill.animate().alpha(1f).setDuration(400).start()
 }
 handler.removeCallbacks(idleRunnable)
 handler.postDelayed(idleRunnable, 120000)
@@ -666,19 +732,26 @@ if (drawerOverlay.visibility == View.VISIBLE) return
 isIdle = true
 bottomZone.animate().alpha(0f).setDuration(600).start()
 islandPill.animate().alpha(0f).setDuration(600).start()
+statusPill.animate().alpha(0f).setDuration(600).start()
 }
 override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 if (event.action == KeyEvent.ACTION_DOWN) {
-if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
-val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-val dir = when (event.keyCode) {
-KeyEvent.KEYCODE_VOLUME_UP -> AudioManager.ADJUST_RAISE
-KeyEvent.KEYCODE_VOLUME_DOWN -> AudioManager.ADJUST_LOWER
-else -> AudioManager.ADJUST_TOGGLE_MUTE
-}
-am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0)
-showGlassVolume()
+if (reorderingPkg != null) {
+when (event.keyCode) {
+KeyEvent.KEYCODE_DPAD_LEFT -> {
+moveDockApp(reorderingPkg!!, -1)
 return true
+}
+KeyEvent.KEYCODE_DPAD_RIGHT -> {
+moveDockApp(reorderingPkg!!, 1)
+return true
+}
+KeyEvent.KEYCODE_BACK -> {
+reorderingPkg = null
+rebuildDock(false)
+return true
+}
+}
 }
 if (isIdle) {
 resetIdleTimer()

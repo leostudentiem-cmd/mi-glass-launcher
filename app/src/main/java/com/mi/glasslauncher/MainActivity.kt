@@ -601,7 +601,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         box.setOnFocusChangeListener { v, hasFocus ->
             resetIdleTimer()
             if (hasFocus) {
-                dockLabel.text = if (reorderingPkg == app.pkg) "◀  ${app.name}  ▶"
+                dockLabel.text = if (reorderingPkg == app.pkg) "◀  ${app.name}  ▶" else app.name
                 v.z = 20f
                 v.scaleX = 1.18f
                 v.scaleY = 1.18f

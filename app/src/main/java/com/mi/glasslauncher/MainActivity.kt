@@ -380,7 +380,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
             background = createGlassBg(dp(22).toFloat(), "#CC0A0D14", "#55FFFFFF", 2)
         }
 
-        wifiIconView = object : View(this) {
+                wifiIconView = object : View(this) {
             override fun onDraw(canvas: android.graphics.Canvas) {
                 super.onDraw(canvas)
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -391,10 +391,12 @@ private fun getSavedDockPkgs(): MutableList<String> {
                 }
                 val cx = width / 2f
                 val cy = height * 0.82f
-                canvas.drawArc(cx - dp(9), cy - dp(9), cx + dp(9), cy + dp(9), 225f, 90f, false, p)
-                canvas.drawArc(cx - dp(6), cy - dp(6), cx + dp(6), cy + dp(6), 225f, 90f, false, p)
+                val r1 = dp(9).toFloat()
+                val r2 = dp(6).toFloat()
+                canvas.drawArc(cx - r1, cy - r1, cx + r1, cy + r1, 225f, 90f, false, p)
+                canvas.drawArc(cx - r2, cy - r2, cx + r2, cy + r2, 225f, 90f, false, p)
                 p.style = android.graphics.Paint.Style.FILL
-                canvas.drawCircle(cx, cy - dp(1), dp(1.8f), p)
+                canvas.drawCircle(cx, cy - dp(1).toFloat(), dp(2).toFloat(), p)
             }
         }
         pill.addView(wifiIconView, LinearLayout.LayoutParams(dp(20), dp(18)).apply { rightMargin = dp(8) })
@@ -412,19 +414,20 @@ private fun getSavedDockPkgs(): MutableList<String> {
                 super.onDraw(canvas)
                 val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     style = android.graphics.Paint.Style.STROKE
-                    strokeWidth = dp(1.8f)
+                    strokeWidth = dp(2).toFloat()
                     strokeCap = android.graphics.Paint.Cap.ROUND
                     strokeJoin = android.graphics.Paint.Join.ROUND
                     color = Color.parseColor("#64D2FF")
                 }
                 val cx = width / 2f
+                val d3 = dp(3).toFloat()
                 val path = android.graphics.Path().apply {
-                    moveTo(cx - dp(3), dp(5))
-                    lineTo(cx + dp(3), dp(12))
-                    lineTo(cx, dp(15))
-                    lineTo(cx, dp(2))
-                    lineTo(cx + dp(3), dp(5))
-                    lineTo(cx - dp(3), dp(12))
+                    moveTo(cx - d3, dp(5).toFloat())
+                    lineTo(cx + d3, dp(12).toFloat())
+                    lineTo(cx, dp(15).toFloat())
+                    lineTo(cx, dp(2).toFloat())
+                    lineTo(cx + d3, dp(5).toFloat())
+                    lineTo(cx - d3, dp(12).toFloat())
                 }
                 canvas.drawPath(path, p)
             }

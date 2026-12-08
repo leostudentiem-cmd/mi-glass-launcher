@@ -736,7 +736,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
     }
 
 
-        private fun createDockIcon(app: AppItem, index: Int, onClick: (View) -> Unit): View {
+            private fun createDockIcon(app: AppItem, index: Int, onClick: (View) -> Unit): View {
         val box = FrameLayout(this).apply {
             isFocusable = true
             isFocusableInTouchMode = true
@@ -768,7 +768,6 @@ private fun getSavedDockPkgs(): MutableList<String> {
             }
         }
         box.setOnLongClickListener {
-             box.setOnLongClickListener {
             showAppOptionsMenu(app, fromDock = true, dockIndex = index)
             true
         }
@@ -783,7 +782,6 @@ private fun getSavedDockPkgs(): MutableList<String> {
         }
         return box
     }
-}
 
     private fun createDockTextBtn(symbol: String, label: String, onClick: () -> Unit): View {
         val box = FrameLayout(this).apply {

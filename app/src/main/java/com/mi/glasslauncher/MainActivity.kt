@@ -282,6 +282,26 @@ class MainActivity : Activity() {
         handler.post(weatherRunnable)
         resetIdleTimer()
 }
+        override fun onResume() {
+        super.onResume()
+        rootFrame.scaleX = 1.04f
+        rootFrame.scaleY = 1.04f
+        rootFrame.alpha = 0f
+        rootFrame.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(240).start()
+    }
+
+    private fun launchAppWithAnim(pkg: String, sourceView: View) {
+        sourceView.animate().scaleX(1.28f).scaleY(1.28f).setDuration(140).start()
+        rootFrame.animate().scaleX(1.06f).scaleY(1.06f).alpha(0f).setDuration(200).withEndAction {
+            launchApp(pkg)
+            handler.postDelayed({
+                rootFrame.scaleX = 1f
+                rootFrame.scaleY = 1f
+                rootFrame.alpha = 1f
+            }, 400)
+        }.start()
+    }
+
 private fun getSavedDockPkgs(): MutableList<String> {
         val saved = prefs.getString("dock_pkgs", null)
         if (!saved.isNullOrEmpty()) {
@@ -336,7 +356,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         var firstDockView: View? = null
         for (i in dockApps.indices) {
             val app = dockApps[i]
-            val item = createDockIcon(app, i) { launchApp(app.pkg) }
+            val item = createDockIcon(app, i) { view -> launchAppWithAnim(app.pkg, view) }
             if (i == 0) firstDockView = item
             val lp = LinearLayout.LayoutParams(dp(64), dp(64)).apply {
                 if (i < dockApps.size - 1) rightMargin = dp(14)
@@ -646,7 +666,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
         } catch (_: Exception) {}
     }
 
-    private fun createDockIcon(app: AppItem, index: Int, onClick: () -> Unit): View {
+        private fun createDockIcon(app: AppItem, index: Int, onClick: (View) -> Unit): View {
         val box = FrameLayout(this).apply {
             isFocusable = true
             isFocusableInTouchMode = true
@@ -683,17 +703,18 @@ private fun getSavedDockPkgs(): MutableList<String> {
             dockContainer.getChildAt(index)?.requestFocus()
             true
         }
-        box.setOnClickListener {
+        box.setOnClickListener { v ->
             if (reorderingPkg != null) {
                 reorderingPkg = null
                 rebuildDock(false)
                 dockContainer.getChildAt(index)?.requestFocus()
             } else {
-                onClick()
+                onClick(v)
             }
         }
         return box
     }
+
 
     private fun createDockTextBtn(symbol: String, label: String, onClick: () -> Unit): View {
         val box = FrameLayout(this).apply {
@@ -836,7 +857,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
                     v.background = createGlassBg(dp(16).toFloat(), "#1AFFFFFF", "#33FFFFFF", 1)
                 }
             }
-            item.setOnClickListener { launchApp(app.pkg) }
+             item.setOnClickListener { v -> launchAppWithAnim(app.pkg, v) }
             item.setOnLongClickListener {
                 toggleDockApp(app)
                 true

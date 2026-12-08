@@ -830,25 +830,43 @@ private fun getSavedDockPkgs(): MutableList<String> {
                 toggleDockApp(app)
                 true
             }
-            if (i < 6) {
-                item.setOnKeyListener { _, keyCode, event ->
-                    if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                        closeAppDrawer()
-                        true
-                    } else false
+                        item.setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                val total = allApps.size
+                val col = i % 6
+                val rowStart = (i / 6) * 6
+                val rowEnd = (rowStart + 5).coerceAtMost(total - 1)
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        if (i < 6) {
+                            closeAppDrawer()
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (i + 6 >= total) {
+                            val target = col.coerceAtMost(total - 1)
+                            grid.getChildAt(target)?.requestFocus()
+                            scroll.smoothScrollTo(0, 0)
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        if (i == rowStart) {
+                            grid.getChildAt(rowEnd)?.requestFocus()
+                            true
+                        } else false
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (i == rowEnd) {
+                            grid.getChildAt(rowStart)?.requestFocus()
+                            true
+                        } else false
+                    }
+                    else -> false
                 }
             }
-            val lastRowStart = ((allApps.size - 1) / 6) * 6
-            if (i >= lastRowStart) {
-                item.setOnKeyListener { _, keyCode, event ->
-                    if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                        val targetIndex = (i % 6).coerceAtMost(grid.childCount - 1)
-                        grid.getChildAt(targetIndex)?.requestFocus()
-                        scroll.smoothScrollTo(0, 0)
-                        true
-                    } else false
-                }
-            }
+
             val glp = GridLayout.LayoutParams().apply {
                 width = dp(132)
                 setMargins(dp(6), dp(6), dp(6), dp(6))

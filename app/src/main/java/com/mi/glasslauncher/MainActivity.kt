@@ -778,19 +778,38 @@ private fun getSavedDockPkgs(): MutableList<String> {
         }
     }
 
-    private fun sendMediaKey(keyCode: Int) {
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-        am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        handler.postDelayed({ renderIsland() }, 300)
+       private fun sendMediaKey(keyCode: Int) {
+        try {
+            val ctrl = MediaListener.activeController
+            if (ctrl != null) {
+                when (keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                        if (ctrl.playbackState?.state == PlaybackState.STATE_PLAYING) {
+                            ctrl.transportControls.pause()
+                        } else {
+                            ctrl.transportControls.play()
+                        }
+                    }
+                    KeyEvent.KEYCODE_MEDIA_NEXT -> ctrl.transportControls.skipToNext()
+                    KeyEvent.KEYCODE_MEDIA_PREVIOUS -> ctrl.transportControls.skipToPrevious()
+                }
+            } else {
+                val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+                am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+            }
+        } catch (_: Exception) {}
+        handler.postDelayed({ renderIsland() }, 450)
     }
 
-       private fun renderIsland() {
+
+           private fun renderIsland() {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val state = MediaListener.activeController?.playbackState?.state
-        val hasSession = MediaListener.activeController != null && 
-            (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_BUFFERING)
-        val isActive = am.isMusicActive || hasSession
+        val hasSession = MediaListener.activeController != null &&
+            state != PlaybackState.STATE_STOPPED &&
+            state != PlaybackState.STATE_ERROR
+        val isActive = am.isMusicActive || hasSession || !MediaListener.currentSong.isNullOrEmpty()
         val song = MediaListener.currentSong
         val artist = MediaListener.currentArtist
 

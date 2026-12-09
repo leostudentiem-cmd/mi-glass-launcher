@@ -803,24 +803,25 @@ private fun getSavedDockPkgs(): MutableList<String> {
     }
 
 
-           private fun renderIsland() {
-        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val state = MediaListener.activeController?.playbackState?.state
-        val hasSession = MediaListener.activeController != null &&
-            state != PlaybackState.STATE_STOPPED &&
-            state != PlaybackState.STATE_ERROR
-        val isActive = am.isMusicActive || hasSession || !MediaListener.currentSong.isNullOrEmpty()
+              private fun renderIsland() {
+        val ctrl = MediaListener.activeController
+        val pkg = ctrl?.packageName ?: ""
+        val isSpotify = pkg.contains("spotify", ignoreCase = true)
+        val state = ctrl?.playbackState?.state
+        val hasSpotifySession = isSpotify && ctrl != null &&
+            (state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_BUFFERING)
+
         val song = MediaListener.currentSong
         val artist = MediaListener.currentArtist
 
-        if (isActive) {
+        if (hasSpotifySession) {
             islandDot.visibility = View.VISIBLE
             islandTitle.visibility = View.VISIBLE
-            islandTitle.text = if (!song.isNullOrEmpty()) song else "Música activa"
+            islandTitle.text = if (!song.isNullOrEmpty()) song else "Spotify"
             islandTitle.maxLines = 1
             islandTitle.ellipsize = TextUtils.TruncateAt.END
             islandTitle.maxWidth = dp(240)
-            
+
             val baseSub = if (!artist.isNullOrEmpty()) artist else "En reproducción"
             islandSubtitle.text = if (state == PlaybackState.STATE_PAUSED) "En pausa • $baseSub" else baseSub
             islandSubtitle.maxLines = 1
@@ -828,7 +829,7 @@ private fun getSavedDockPkgs(): MutableList<String> {
             islandSubtitle.maxWidth = dp(240)
             islandSubtitle.visibility = View.VISIBLE
             islandControls.visibility = View.VISIBLE
-            
+
             if (!islandExpanded) {
                 islandExpanded = true
                 islandPill.animate().scaleX(1.04f).scaleY(1.04f).setDuration(250).start()
@@ -845,14 +846,25 @@ private fun getSavedDockPkgs(): MutableList<String> {
         }
     }
 
-            private fun applyWallpaper(index: Int) {
+
+               private fun applyWallpaper(index: Int) {
         val safeIdx = index % totalBgs
         if (::clockContainer.isInitialized) {
             clockContainer.animate().translationX(if (safeIdx == 1) -dp(55).toFloat() else 0f).setDuration(250).start()
         }
         try {
-            bgImage.setImageDrawable(Drawable.createFromStream(assets.open("bg$safeIdx.jpg"), null))
-            fgImage.setImageDrawable(Drawable.createFromStream(assets.open("fg$safeIdx.png"), null))
+            val bgOpts = android.graphics.BitmapFactory.Options().apply {
+                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+            }
+            val bgBmp = assets.open("bg$safeIdx.jpg").use {
+                android.graphics.BitmapFactory.decodeStream(it, null, bgOpts)
+            }
+            bgImage.setImageBitmap(bgBmp)
+
+            val fgBmp = assets.open("fg$safeIdx.png").use {
+                android.graphics.BitmapFactory.decodeStream(it)
+            }
+            fgImage.setImageBitmap(fgBmp)
         } catch (_: Exception) {}
     }
 
